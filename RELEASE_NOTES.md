@@ -1,29 +1,19 @@
-# Artwork Positioner 1.0
+# Artwork & Logo Positioner v1.1
 
-The first public release of Artwork Positioner combines Logo Positioner and Hero Position into one Millennium plugin, one settings page, and one shared Steam window integration.
+This release expands game-page customization, improves logo editing, and completely refreshes the settings interface.
 
-## Highlights
+## What's new
 
-- Move and resize game logos in Steam Desktop and Big Picture Mode.
-- Adjust horizontal and vertical hero crop positions in both modes.
-- Keep independent per-game Desktop and Big Picture values for logos and heroes.
-- Open **Adjust Hero Position...** and **Move/Resize Logo** from Steam context menus.
-- Preserve saved logo geometry when Steam rerenders a page or SteamGridDB replaces the logo.
-- Work alongside Steam's native Desktop logo-position editor.
-- Automatically migrate Logo Positioner browser data and Hero Position offsets.
-- Persist logo data to disk and generate narrowly scoped per-game hero CSS.
+- Added game header width, hero-area, and hero-height controls.
+- Added eight selectable positions for the logo editor's Done button.
+- Double-click the logo or press Escape to confirm edits.
+- Redesigned settings with native Steam controls and full-width sliders.
+- Added compact `-10 px | Center | +10 px` hero-position controls.
 
-## Reliability and safety
+## Improvements and fixes
 
-The logo runtime uses one exclusive editing state, event-driven mutation/resize observation, and no logo timers or polling. Plugin resize controls are isolated from Steam's native editor, complete width/height values survive later moves, and stale browser storage cannot overwrite newer disk data.
-
-Artwork Positioner keeps its databases and generated CSS inside the plugin folder. It does not edit Steam-managed `steamui` files or write generated rules into a theme.
-
-## Installation
-
-1. Download `ArtworkPositioner-Millennium-v1.0.0.zip` below.
-2. Extract the `Artwork Positioner` folder into `Steam/millennium/plugins`.
-3. Enable **Artwork Positioner** in Millennium.
-4. Restart Steam.
-
-If migrating from the separate plugins, run Artwork Positioner once while their folders/data are still available. Verify several games, then disable or remove **Logo Positioner** and **Hero Position**.
+- Hero sliders now default to Steam-controlled values instead of estimated overrides.
+- Big Picture offsets affect only the active game-details hero.
+- Logos can be moved and resized down to the actual playbar boundary.
+- Improved slider sizing, alignment, value placement, and button layout.
+- Existing logo positions and per-game hero offsets remain compatible.

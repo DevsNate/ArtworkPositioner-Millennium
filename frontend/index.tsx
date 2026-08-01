@@ -1,7 +1,9 @@
-import { definePlugin, IconsModule, Millennium } from '@steambrew/client';
+import { definePlugin, IconsModule, Millennium, PanelSection } from '@steambrew/client';
 import { attachLogoToPopup, initializeLogoModule, LogoSettingsContent, stopLogoModule } from './logo';
 import {
   attachHeroToPopup,
+  artworkPositionerSettingsStyles,
+  GamePageHeroSettingsContent,
   HeroPositionContent,
   initializeHeroModule,
   stopHeroModule,
@@ -9,9 +11,17 @@ import {
 import { disposeDocumentRuntimes } from './window-runtime';
 
 const ArtworkPositionerSettings = () => (
-  <div>
-    <LogoSettingsContent />
-    <HeroPositionContent />
+  <div className="artworkNativeSettings">
+    <style>{artworkPositionerSettingsStyles}</style>
+    <PanelSection title="LOGO PREFERENCES">
+      <LogoSettingsContent />
+    </PanelSection>
+    <PanelSection title="GAME PAGE PREFERENCES">
+      <GamePageHeroSettingsContent />
+    </PanelSection>
+    <PanelSection title="HERO POSITION">
+      <HeroPositionContent embedded />
+    </PanelSection>
   </div>
 );
 
@@ -34,7 +44,7 @@ export default definePlugin(async () => {
   }
 
   return {
-    title: 'Artwork Positioner',
+    title: 'Artwork & Logo Positioner',
     icon: <IconsModule.Image />,
     content: <ArtworkPositionerSettings />,
     onDismount() {

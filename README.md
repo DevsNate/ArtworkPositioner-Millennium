@@ -1,6 +1,6 @@
-# Artwork Positioner
+# Artwork & Logo Positioner
 
-Artwork Positioner is a [Millennium](https://steambrew.app/) plugin for controlling Steam library-page logos and hero artwork from one settings page and one shared Steam window integration.
+Artwork & Logo Positioner is a [Millennium](https://steambrew.app/) plugin for controlling Steam library-page logos and hero artwork from one settings page and one shared Steam window integration.
 
 It combines the Logo Positioner and Hero Position logic while keeping their editing systems independent: logos can be dragged and resized, while heroes use horizontal and vertical crop offsets.
 
@@ -36,14 +36,14 @@ It combines the Logo Positioner and Hero Position logic while keeping their edit
 ## Installation
 
 1. Install [Millennium](https://steambrew.app/).
-2. Download `ArtworkPositioner-Millennium-v1.0.0.zip` from the [latest release](https://github.com/DevsNate/ArtworkPositioner-Millennium/releases/latest).
+2. Download `ArtworkPositioner-Millennium-v1.1.zip` from the [latest release](https://github.com/DevsNate/ArtworkPositioner-Millennium/releases/latest).
 3. Extract the `Artwork Positioner` folder into:
 
    ```text
    Steam/millennium/plugins/
    ```
 
-4. Enable **Artwork Positioner** in Millennium.
+4. Enable **Artwork & Logo Positioner** in Millennium.
 5. Restart Steam.
 
 ## Usage
@@ -60,7 +60,7 @@ The same saved geometry is reapplied when Steam rebuilds the page or SteamGridDB
 ### Adjust a hero
 
 1. Open a game in the Steam library.
-2. Select **Adjust Hero Position...** from the game context menu, or open Artwork Positioner in Millennium settings.
+2. Select **Adjust Hero Position...** from the game context menu, or open Artwork & Logo Positioner in Millennium settings.
 3. Adjust the horizontal and vertical offsets for Desktop or Big Picture Mode.
 4. Center either axis with its corresponding reset button.
 
@@ -68,23 +68,23 @@ Hero offsets range from -600 px to 600 px and are stored per game and per Steam 
 
 ## Migration from the original plugins
 
-Artwork Positioner recognizes and migrates:
+Artwork & Logo Positioner recognizes and migrates:
 
 - Logo Positioner's configuration and position database from browser storage.
 - Hero Positioner's `offsets.json` data.
 - Existing Desktop and Big Picture values for both artwork types.
 
-For the safest migration, install and run Artwork Positioner once while the old plugin folders are still available. After verifying several saved games, disable or remove **Logo Positioner** and **Hero Position** so only Artwork Positioner owns the shared window and context-menu integration.
+For the safest migration, install and run Artwork & Logo Positioner once while the old plugin folders are still available. After verifying several saved games, disable or remove **Logo Positioner** and **Hero Position** so only Artwork & Logo Positioner owns the shared window and context-menu integration.
 
 ## Data and Steam safety
 
-Runtime data is kept inside the Artwork Positioner plugin folder:
+Runtime data is kept inside the Artwork & Logo Positioner plugin folder:
 
 - `logo-data.json` stores logo positions, sizes, and logo settings.
 - `offsets.json` stores hero offsets.
 - `generated/hero-position.css` contains the generated per-game hero rules.
 
-Artwork Positioner does not edit Steam-managed `steamui` files or inject generated rules into a theme. Runtime databases are excluded from the repository and release package, so installing an update does not include another user's saved positions.
+Artwork & Logo Positioner does not edit Steam-managed `steamui` files or inject generated rules into a theme. Runtime databases are excluded from the repository and release package, so installing an update does not include another user's saved positions.
 
 ## Development
 
@@ -107,9 +107,9 @@ Artwork Positioner/
 ## Credits
 
 - Logo positioning is based on and substantially extends [luthor112/steam-logo-pos](https://github.com/luthor112/steam-logo-pos).
-- Hero Position and the combined Artwork Positioner integration were developed by [DevsNate](https://github.com/DevsNate).
+- Hero Position and the combined Artwork & Logo Positioner integration were developed by [DevsNate](https://github.com/DevsNate).
 - Built for [Millennium](https://github.com/SteamClientHomebrew/Millennium).
 
 ## License
 
-Artwork Positioner is released under the [MIT License](LICENSE).
+Artwork & Logo Positioner is released under the [MIT License](LICENSE).

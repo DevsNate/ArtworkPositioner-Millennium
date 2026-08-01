@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.1 - 2026-08-01
+
+### Added
+
+- Added game header width, hero-area, and hero-height controls.
+- Added eight selectable positions for the logo editor's Done button.
+- Added double-click and Escape shortcuts for confirming logo edits.
 
 ### Changed
 
-- Big Picture hero offsets now apply only to the game-details hero and no longer shift the library/home backdrop.
+- Redesigned settings with native Steam controls, full-width sliders, and compact three-button offset controls.
+- Hero-area and hero-height overrides now default to Steam-controlled values instead of estimated defaults.
+
+### Fixed
+
+- Big Picture hero offsets now apply only to the active game-details hero.
+- Logos can now be moved and resized down to the actual playbar boundary.
+- Fixed slider sizing, alignment, value placement, and collapsed tracks.
 
 ## 1.0.0 - 2026-07-17
 

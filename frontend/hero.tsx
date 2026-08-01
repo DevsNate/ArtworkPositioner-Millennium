@@ -1,21 +1,34 @@
 import {
   callable,
   DialogButton,
+  DropdownItem,
   EUIMode,
+  Field,
   findModule,
+  findModuleDetailsByExport,
   findSP,
   IconsModule,
   Millennium,
   Navigation,
   PanelSection,
-  PanelSectionRow,
   routerHook,
   showModal,
-  SliderField,
   toaster,
   useParams,
 } from '@steambrew/client';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  buildGamePageHeroCss,
+  defaultGamePageHeroSettings,
+  GAME_PAGE_HERO_AREA_MAX,
+  GAME_PAGE_HERO_AREA_MIN,
+  GAME_PAGE_HERO_HEIGHT_MAX,
+  GAME_PAGE_HERO_HEIGHT_MIN,
+  GAME_PAGE_HERO_STEP,
+  GAME_PAGE_HERO_STYLE_ID,
+  normalizeGamePageHeroSettings,
+} from './game-page-hero';
+import type { GamePageHeroSettings } from './game-page-hero';
 import { subscribeToDocument } from './window-runtime';
 
 declare const SteamClient: {
@@ -33,6 +46,8 @@ const STORAGE_KEY = 'artwork-positioner:hero:offsets:v1';
 const LAST_APPID_STORAGE_KEY = 'artwork-positioner:hero:lastAppId:v1';
 const LEGACY_STORAGE_KEY = 'hero-position:offsets:v1';
 const LEGACY_LAST_APPID_STORAGE_KEY = 'hero-position:lastAppId:v1';
+const GAME_PAGE_HERO_SETTINGS_STORAGE_KEY = 'artwork-positioner:game-page-hero:settings:v1';
+const GAME_PAGE_HERO_SETTINGS_CHANGED_EVENT = 'artwork-positioner:game-page-hero-settings-changed';
 const OFFSET_MIN = -600;
 const OFFSET_MAX = 600;
 const OFFSET_STEP = 1;
@@ -49,6 +64,13 @@ const MENU_ITEM_TEXT = 'Adjust Hero Position...';
 const setHeroOffsets = callable<[SetHeroOffsetsParams], string | false>('set_hero_offsets');
 const getHeroOffsets = callable<[], string | false>('get_hero_offsets');
 
+const SteamThemeSliderComponent = findModuleDetailsByExport(
+  (moduleExport) => moduleExport?.prototype?.hasOwnProperty('BShouldTriggerHapticOnSnap')
+    && moduleExport?.prototype?.hasOwnProperty('ComputeNormalizedValueForMousePosition'),
+)[1];
+
+let gamePageHeroSettings = defaultGamePageHeroSettings;
+
 const isGamepadUIMode = (mode: EUIMode) => mode === EUIMode.GamePad || Number(mode) === 4;
 
 const clampOffset = (value: unknown) => {
@@ -57,6 +79,22 @@ const clampOffset = (value: unknown) => {
     return DEFAULT_OFFSET;
   }
   return Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, Math.round(parsed)));
+};
+
+const readGamePageHeroSettings = (): GamePageHeroSettings => {
+  try {
+    const raw = window.localStorage.getItem(GAME_PAGE_HERO_SETTINGS_STORAGE_KEY);
+    return raw ? normalizeGamePageHeroSettings(JSON.parse(raw)) : { ...defaultGamePageHeroSettings };
+  } catch {
+    return { ...defaultGamePageHeroSettings };
+  }
+};
+
+const writeGamePageHeroSettings = (settings: GamePageHeroSettings) => {
+  gamePageHeroSettings = normalizeGamePageHeroSettings(settings);
+  window.localStorage.setItem(GAME_PAGE_HERO_SETTINGS_STORAGE_KEY, JSON.stringify(gamePageHeroSettings));
+  applyAllGamePageHeroStyles();
+  window.dispatchEvent(new CustomEvent(GAME_PAGE_HERO_SETTINGS_CHANGED_EVENT));
 };
 
 const normalizeAppIdText = (value: unknown): string | null => {
@@ -377,6 +415,27 @@ const getDesktopDocument = (): Document | null => {
   return null;
 };
 
+const applyGamePageHeroStyles = (targetDocument: Document | null) => {
+  if (!targetDocument?.head) {
+    return false;
+  }
+
+  let style = targetDocument.getElementById(GAME_PAGE_HERO_STYLE_ID) as HTMLStyleElement | null;
+  if (!style) {
+    style = targetDocument.createElement('style');
+    style.id = GAME_PAGE_HERO_STYLE_ID;
+    style.setAttribute('data-plugin', 'artwork-positioner');
+    targetDocument.head.appendChild(style);
+  }
+  style.textContent = buildGamePageHeroCss(gamePageHeroSettings);
+  injectedStyleDocuments.add(targetDocument);
+  return true;
+};
+
+const applyAllGamePageHeroStyles = () => {
+  applyGamePageHeroStyles(getDesktopDocument());
+};
+
 const applyHeroPositionStyles = (offsets: HeroOffsets, targetDocument: Document | null, mode: HeroMode) => {
   if (!targetDocument?.head) {
     return false;
@@ -463,297 +522,754 @@ const fallbackAppIdText = () =>
   ?? appIdFromSteamHistory()
   ?? normalizeAppIdText(window.localStorage.getItem(LAST_APPID_STORAGE_KEY));
 
-const settingsStyles = `
-/* Match SteamGridDB's native Millennium settings-page layout. */
-.heroSettingsPage {
-  width: auto;
-  margin: 8px 0 28px;
-  padding: 0;
-  color: inherit;
+export const artworkPositionerSettingsStyles = `
+.apSettingsShell {
+  width: calc(100% - 32px);
+  max-width: 920px;
+  margin: 16px auto 48px;
+  display: grid;
+  gap: 16px;
+  color: rgba(255, 255, 255, 0.92);
 }
 
-.heroSettingsPage > *:not(style) {
-  width: auto !important;
-  margin-right: 0 !important;
-  margin-left: 0 !important;
-  padding-right: 0 !important;
-  padding-left: 0 !important;
+.apSettingsShell,
+.apSettingsShell * {
   box-sizing: border-box;
 }
 
-.heroCurrentGameRow {
-  display: flex;
-  width: 100%;
+.apSettingsSection {
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(35, 42, 51, 0.97), rgba(23, 28, 35, 0.97));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(18px);
+}
+
+.apSectionHeader {
+  padding: 18px 20px 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.apSectionKicker {
+  margin-bottom: 4px;
+  color: #67b7f7;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.apSectionTitle {
+  margin: 0;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.apSectionDescription {
+  max-width: 680px;
+  margin: 5px 0 0;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.apSectionBody {
+  padding: 12px;
+}
+
+.apSettingStack {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.apPreferenceRow {
+  display: grid;
+  min-width: 0;
+  min-height: 68px;
+  padding: 13px 15px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
 }
 
-.heroNativeSlider {
-  width: 100% !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  border: 0 !important;
-}
-
-.heroQamSliderField {
-  width: 100%;
+.apPreferenceCopy {
   min-width: 0;
 }
 
-.heroQamSliderHeader {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 2px;
+.apPreferenceLabel {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
 }
 
-.heroQamSliderLabel {
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 20px;
-  font-weight: 400;
-}
-
-.heroQamSliderValue {
-  display: flex;
-  width: 116px;
-  height: 48px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 4px;
+.apPreferenceDescription {
+  margin-top: 3px;
   color: rgba(255, 255, 255, 0.58);
-  background: #252a34;
-  font-size: 21px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  box-sizing: border-box;
-}
-
-.heroQamSliderValue input {
-  width: auto;
-  min-width: 1ch;
-  max-width: 5ch;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: center;
-  field-sizing: content;
-  outline: 0;
-}
-
-.heroQamSliderValue input::-webkit-inner-spin-button,
-.heroQamSliderValue input::-webkit-outer-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.heroQamSliderTrack {
-  position: relative;
-  width: 100%;
-  height: 54px;
-}
-
-.heroQamSliderMarker {
-  position: absolute;
-  top: 2px;
-  left: var(--hero-slider-progress);
-  z-index: 2;
-  width: 0;
-  height: 0;
-  border-right: 10px solid transparent;
-  border-left: 10px solid transparent;
-  border-top: 10px solid #8b929b;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.heroQamSliderInput {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 54px;
-  margin: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
-  outline: 0;
-}
-
-.heroQamSliderInput::-webkit-slider-runnable-track {
-  height: 8px;
-  border: 0;
-  border-radius: 4px;
-  background: #3b424a;
-}
-
-.heroQamSliderInput::-webkit-slider-thumb {
-  width: 24px;
-  height: 24px;
-  margin-top: -8px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.heroQamSliderInput:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px #1a9fff;
-}
-
-.heroQamSliderDescription {
-  margin-top: 0;
-  color: rgba(255, 255, 255, 0.76);
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.35;
 }
 
-.heroNativeActions {
+.apSelectControl {
+  width: 200px;
+  min-width: 0;
+}
+
+.apSelectControl > * {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.apActionGrid {
   display: grid;
-  width: 100%;
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  box-sizing: border-box;
+  gap: 10px;
 }
 
-.heroNativeActions button {
+.apActionGrid button {
   width: 100% !important;
-  min-width: 0;
+  min-width: 0 !important;
+  min-height: 42px;
 }
 
-.heroNativeActions .heroCenterButton {
+.apSliderCard,
+.apOffsetCard {
+  min-width: 0;
+  padding: 13px 15px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.apSliderControl {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.apInlineAction {
+  display: flex;
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+
+.apInlineAction button {
+  width: auto !important;
+  min-width: 190px;
+}
+
+.apOffsetActions {
+  margin-top: 10px;
+}
+
+.apOffsetActions .apCenterButton {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 410px) {
-  .heroNativeActions {
+.apCurrentGame {
+  display: flex;
+  min-width: 0;
+  padding: 14px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.apCurrentGameValue {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.apPositionContent {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.apPositionGrid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 980px) {
+  .apPositionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .apSettingsShell {
+    width: calc(100% - 20px);
+    margin-top: 10px;
+    gap: 12px;
+  }
+
+  .apSectionHeader {
+    padding: 16px;
+  }
+
+  .apSectionBody {
+    padding: 9px;
+  }
+
+  .apSectionTitle {
+    font-size: 19px;
+  }
+
+  .apPreferenceRow {
+    padding: 12px;
+  }
+
+  .apPreferenceRowSelect {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .apSelectControl {
+    width: 100%;
+  }
+
+  .apActionGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .heroNativeActions .heroCenterButton {
+  .apOffsetActions .apCenterButton {
     grid-column: auto;
+  }
+
+  .apInlineAction button {
+    width: 100% !important;
+  }
+}
+
+/* Mirror Fluenty's Millennium theme-editor layout. */
+.apSettingsShell {
+  width: auto;
+  max-width: none;
+  margin: 8px 0 28px;
+  display: block;
+}
+
+.apCategorySelector {
+  width: 100%;
+  margin: 0 0 4px;
+}
+
+.apCategorySelector > * {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.apSettingStack,
+.apPositionContent {
+  display: grid;
+  gap: 4px;
+}
+
+.apPreferenceRow {
+  min-height: 72px;
+  padding: 16px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(8, 8, 8, 0.34);
+}
+
+.apPreferenceLabel {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.apPreferenceDescription {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.apPreferenceRowSelect {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.apSelectControl {
+  width: 106px;
+}
+
+.apSliderCard,
+.apFluentySliderRow {
+  display: block !important;
+  position: relative !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 132px !important;
+  padding: 20px 20px 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: rgba(8, 8, 8, 0.34) !important;
+  box-shadow: none !important;
+}
+
+.apSliderCard .apSliderControl {
+  width: 100% !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+.apFluentySliderRow :is(.SliderControlPanelGroup, .SliderControl, .SliderTrack, .SliderHandleContainer),
+.apSliderCard :is(.SliderControlPanelGroup, .SliderControl, .SliderTrack, .SliderHandleContainer) {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+.apInlineAction {
+  margin-top: 6px;
+}
+
+.apInlineAction button {
+  width: auto !important;
+  min-width: 106px;
+  min-height: 30px;
+}
+
+.apActionGrid {
+  margin-top: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.apActionGrid button {
+  min-height: 34px;
+}
+
+.apCurrentGameValue {
+  min-width: 78px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(43, 43, 43, 0.95);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.apSettingsGroup {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.apGroupHeader {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  background: rgba(33, 33, 33, 0.96);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.apSettingsGroup .apPreferenceRow,
+.apSettingsGroup .apSliderCard,
+.apSettingsGroup .apFluentySliderRow {
+  background: rgba(8, 8, 8, 0.56) !important;
+}
+
+.apSettingsGroup .apSelectControl {
+  width: 130px;
+}
+
+.apFluentyOffsetBlock {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.apOffsetActions {
+  margin: 0 0 4px;
+}
+
+.apOffsetActions .apCenterButton {
+  grid-column: 1 / -1;
+}
+
+/* Layout only: Steam and the active theme own all control colors and visuals. */
+.artworkNativeSettings {
+  width: auto;
+  margin: 8px 0 28px;
+  padding: 0;
+}
+
+.artworkNativeSettings > *:not(style) {
+  width: auto !important;
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+  box-sizing: border-box;
+}
+
+.artworkNativeSettings > div {
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}
+
+.artworkNativeSettingStack,
+.artworkNativeSliderBlock {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.artworkNativeSlider {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.artworkNativeSlider > div:has(.SliderControlPanelGroup) {
+  width: 100% !important;
+  flex: 0 0 100% !important;
+}
+
+.artworkNativeSlider > div > div:has(.SliderControlPanelGroup) {
+  width: 100% !important;
+}
+
+.artworkNativeSlider .SliderControlPanelGroup,
+.artworkNativeSlider .SliderControlPanelGroup > .Focusable,
+.artworkNativeSlider .SliderControl,
+.artworkNativeSlider .SliderTrack {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+}
+
+.artworkNativeSlider .MillenniumThemeSliderValue {
+  top: 12px;
+  right: 20px;
+}
+
+.artworkNativeActions {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.artworkNativeActions button {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.artworkNativeOffsetActions .artworkNativeCenterButton {
+  grid-column: auto;
+}
+
+.artworkNativeOffsetActions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.artworkNativeNudgeContent {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.artworkNativeNudgeLabel {
+  grid-column: 2;
+  white-space: nowrap;
+}
+
+.artworkNativeNudgeArrow {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.artworkNativeNudgeArrowStart {
+  grid-column: 1;
+  justify-self: center;
+}
+
+.artworkNativeNudgeArrowEnd {
+  grid-column: 3;
+  justify-self: center;
+}
+
+.artworkNativeInlineAction {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.artworkNativeInlineAction button {
+  width: auto !important;
+}
+
+.artworkNativeCurrentGame {
+  min-width: 86px;
+  text-align: center;
+}
+
+@media (max-width: 410px) {
+  .artworkNativeActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .artworkNativeOffsetActions .artworkNativeCenterButton {
+    grid-column: auto;
+  }
+
+  .artworkNativeOffsetActions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 `;
+
+const SteamThemeSlider = ({
+  label,
+  description,
+  value,
+  min,
+  max,
+  step,
+  valueLabel,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  valueLabel?: string;
+  onChange: (value: number) => void;
+}) => (
+  <Field
+    className="artworkNativeSlider"
+    label={label}
+    description={description}
+    bottomSeparator="none"
+    inlineWrap="shift-children-below"
+    verticalAlignment="none"
+  >
+    <>
+      {valueLabel !== undefined && (
+        <div className="MillenniumThemeSliderValue">{valueLabel}</div>
+      )}
+      <SteamThemeSliderComponent
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={onChange}
+        onChangeComplete={onChange}
+      />
+    </>
+  </Field>
+);
+
+const NudgeButtonContent = ({
+  direction,
+  label,
+  arrowAtEnd = false,
+}: {
+  direction: 'left' | 'right' | 'up' | 'down';
+  label: string;
+  arrowAtEnd?: boolean;
+}) => {
+  const arrowPath = {
+    left: 'M16 10H4m5-5-5 5 5 5',
+    right: 'M4 10h12m-5-5 5 5-5 5',
+    up: 'M10 16V4m-5 5 5-5 5 5',
+    down: 'M10 4v12m-5-5 5 5 5-5',
+  }[direction];
+
+  return (
+    <span className="artworkNativeNudgeContent">
+      {!arrowAtEnd && (
+        <svg className="artworkNativeNudgeArrow artworkNativeNudgeArrowStart" viewBox="0 0 20 20" aria-hidden="true">
+          <path d={arrowPath} fill="none" />
+        </svg>
+      )}
+      <span className="artworkNativeNudgeLabel">{label}</span>
+      {arrowAtEnd && (
+        <svg className="artworkNativeNudgeArrow artworkNativeNudgeArrowEnd" viewBox="0 0 20 20" aria-hidden="true">
+          <path d={arrowPath} fill="none" />
+        </svg>
+      )}
+    </span>
+  );
+};
 
 const HeroOffsetControl = ({
   label,
   axis,
   offset,
-  isGamepadUI,
   onChange,
   onReset,
 }: {
   label: string;
   axis: HeroAxis;
   offset: number;
-  isGamepadUI: boolean;
   onChange: (offset: number) => void;
   onReset: () => void;
 }) => {
-  const sliderProgress = ((offset - OFFSET_MIN) / (OFFSET_MAX - OFFSET_MIN)) * 100;
   const axisLabel = axis === 'horizontal' ? 'Horizontal' : 'Vertical';
   const description = axis === 'horizontal'
     ? `Move the ${label.toLowerCase()} hero from 600 px left to 600 px right.`
     : `Move the ${label.toLowerCase()} hero from 600 px up to 600 px down.`;
 
   return (
-    <>
-      <PanelSectionRow>
-        {isGamepadUI ? (
-          <SliderField
-            className="heroNativeSlider"
-            label={`${axisLabel} offset`}
-            description={description}
-            value={offset}
-            min={OFFSET_MIN}
-            max={OFFSET_MAX}
-            step={OFFSET_STEP}
-            showValue
-            editableValue
-            valueSuffix=" px"
-            resetValue={DEFAULT_OFFSET}
-            bottomSeparator="none"
-            onChange={onChange}
+    <div className="artworkNativeSliderBlock">
+      <SteamThemeSlider
+        label={`${label} ${axisLabel.toLowerCase()} offset`}
+        description={description}
+        value={offset}
+        min={OFFSET_MIN}
+        max={OFFSET_MAX}
+        step={OFFSET_STEP}
+        valueLabel={`${offset} px`}
+        onChange={onChange}
+      />
+      <div className="artworkNativeActions artworkNativeOffsetActions">
+        <DialogButton onClick={() => onChange(offset - 10)}>
+          <NudgeButtonContent
+            direction={axis === 'horizontal' ? 'left' : 'up'}
+            label="-10 px"
           />
-        ) : (
-          <div className="heroQamSliderField">
-            <div className="heroQamSliderHeader">
-              <span className="heroQamSliderLabel">{axisLabel} offset</span>
-              <div className="heroQamSliderValue">
-                <input
-                  type="number"
-                  min={OFFSET_MIN}
-                  max={OFFSET_MAX}
-                  step={OFFSET_STEP}
-                  value={offset}
-                  aria-label={`${label} ${axis} offset in pixels`}
-                  onInput={(event) => onChange(Number(event.currentTarget.value))}
-                  onChange={(event) => onChange(Number(event.currentTarget.value))}
-                />
-                <span>px</span>
-              </div>
-            </div>
-            <div className="heroQamSliderTrack" style={{ ['--hero-slider-progress' as string]: `${sliderProgress}%` }}>
-              <span className="heroQamSliderMarker" />
-              <input
-                className="heroQamSliderInput"
-                type="range"
-                min={OFFSET_MIN}
-                max={OFFSET_MAX}
-                step={OFFSET_STEP}
-                value={offset}
-                aria-label={`${label} ${axis} offset`}
-                onInput={(event) => onChange(Number(event.currentTarget.value))}
-                onChange={(event) => onChange(Number(event.currentTarget.value))}
-              />
-            </div>
-            <div className="heroQamSliderDescription">{description}</div>
-          </div>
-        )}
-      </PanelSectionRow>
-
-      <PanelSectionRow>
-        <div className="heroNativeActions">
-          <DialogButton onClick={() => onChange(offset - 10)}>
-            {axis === 'horizontal' ? 'Move left 10 px' : 'Move up 10 px'}
-          </DialogButton>
-          <DialogButton onClick={() => onChange(offset + 10)}>
-            {axis === 'horizontal' ? 'Move right 10 px' : 'Move down 10 px'}
-          </DialogButton>
-          <DialogButton className="heroCenterButton" onClick={onReset}>
-            {axis === 'horizontal' ? 'Center horizontally' : 'Center vertically'}
-          </DialogButton>
-        </div>
-      </PanelSectionRow>
-    </>
+        </DialogButton>
+        <DialogButton className="artworkNativeCenterButton" onClick={onReset}>
+          Center
+        </DialogButton>
+        <DialogButton onClick={() => onChange(offset + 10)}>
+          <NudgeButtonContent
+            direction={axis === 'horizontal' ? 'right' : 'down'}
+            label="+10 px"
+            arrowAtEnd
+          />
+        </DialogButton>
+      </div>
+    </div>
   );
 };
 
-export const HeroPositionContent = ({ initialAppId }: { initialAppId?: string }) => {
+export const GamePageHeroSettingsContent = () => {
+  const [settings, setSettings] = useState<GamePageHeroSettings>(() => readGamePageHeroSettings());
+
+  useEffect(() => {
+    const sync = () => setSettings(readGamePageHeroSettings());
+    window.addEventListener(GAME_PAGE_HERO_SETTINGS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(GAME_PAGE_HERO_SETTINGS_CHANGED_EVENT, sync);
+  }, []);
+
+  const updateSetting = (next: Partial<GamePageHeroSettings>) => {
+    const settingsToSave = normalizeGamePageHeroSettings({ ...readGamePageHeroSettings(), ...next });
+    setSettings(settingsToSave);
+    writeGamePageHeroSettings(settingsToSave);
+  };
+
+  return (
+    <div className="artworkNativeSettingStack">
+      <DropdownItem
+        label="Header width"
+        description="Choose Steam's original width or extend the header across the page."
+        rgOptions={[
+          { data: 'full', label: 'Full' },
+          { data: 'original', label: 'Original' },
+        ]}
+        selectedOption={settings.gamePageHeroWidth}
+        onChange={(option) => updateSetting({
+          gamePageHeroWidth: option.data === 'original' ? 'original' : 'full',
+        })}
+      />
+      <div className="artworkNativeSliderBlock">
+        <SteamThemeSlider
+          label="Hero area"
+          description={settings.gamePageHeroArea === null
+            ? "Steam's original value is active. Move the slider to create an override."
+            : 'Adjust the hero area above the playbar.'}
+          value={settings.gamePageHeroArea ?? GAME_PAGE_HERO_AREA_MIN}
+          min={GAME_PAGE_HERO_AREA_MIN}
+          max={GAME_PAGE_HERO_AREA_MAX}
+          step={GAME_PAGE_HERO_STEP}
+          valueLabel={settings.gamePageHeroArea === null
+            ? undefined
+            : String(settings.gamePageHeroArea)}
+          onChange={(gamePageHeroArea) => updateSetting({ gamePageHeroArea })}
+        />
+        {settings.gamePageHeroArea !== null && (
+          <div className="artworkNativeInlineAction">
+            <DialogButton onClick={() => updateSetting({ gamePageHeroArea: null })}>
+              Use Steam default
+            </DialogButton>
+          </div>
+        )}
+      </div>
+      <div className="artworkNativeSliderBlock">
+        <SteamThemeSlider
+          label="Hero image height"
+          description={settings.gamePageHeroHeight === null
+            ? "Steam's original value is active. Move the slider to create an override."
+            : 'Adjust the height of the hero artwork.'}
+          value={settings.gamePageHeroHeight ?? GAME_PAGE_HERO_HEIGHT_MIN}
+          min={GAME_PAGE_HERO_HEIGHT_MIN}
+          max={GAME_PAGE_HERO_HEIGHT_MAX}
+          step={GAME_PAGE_HERO_STEP}
+          valueLabel={settings.gamePageHeroHeight === null
+            ? undefined
+            : String(settings.gamePageHeroHeight)}
+          onChange={(gamePageHeroHeight) => updateSetting({ gamePageHeroHeight })}
+        />
+        {settings.gamePageHeroHeight !== null && (
+          <div className="artworkNativeInlineAction">
+            <DialogButton onClick={() => updateSetting({ gamePageHeroHeight: null })}>
+              Use Steam default
+            </DialogButton>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const HeroPositionContent = ({
+  initialAppId,
+  embedded = false,
+}: {
+  initialAppId?: string;
+  embedded?: boolean;
+}) => {
   const resolvedAppId = useMemo(() => normalizeAppIdText(initialAppId) ?? fallbackAppIdText() ?? '', [initialAppId]);
   const [appid, setAppid] = useState(resolvedAppId);
   const [offsets, setOffsets] = useState<HeroOffsets>(() => readOffsets());
-  const [uiMode, setUiMode] = useState<EUIMode>(EUIMode.Desktop);
   const bigPictureHorizontal = appid ? offsetForMode(offsets, appid, 'bigpicture', 'horizontal') : DEFAULT_OFFSET;
   const bigPictureVertical = appid ? offsetForMode(offsets, appid, 'bigpicture', 'vertical') : DEFAULT_OFFSET;
   const desktopHorizontal = appid ? offsetForMode(offsets, appid, 'desktop', 'horizontal') : DEFAULT_OFFSET;
   const desktopVertical = appid ? offsetForMode(offsets, appid, 'desktop', 'vertical') : DEFAULT_OFFSET;
-  const isGamepadUI = isGamepadUIMode(uiMode);
-
-  useEffect(() => {
-    void SteamClient.UI.GetUIMode().then(setUiMode).catch(() => setUiMode(EUIMode.Desktop));
-  }, []);
 
   useEffect(() => {
     if (!appid) {
@@ -838,53 +1354,55 @@ export const HeroPositionContent = ({ initialAppId }: { initialAppId?: string })
     });
   };
 
+  const content = (
+    <div className="artworkNativeSettingStack">
+      <Field
+        label="Current game"
+        description="Offsets are saved separately for the selected Steam game."
+        bottomSeparator="standard"
+      >
+        <div className="artworkNativeCurrentGame">{appid ? `App ${appid}` : 'None'}</div>
+      </Field>
+      <HeroOffsetControl
+        label="Big Picture"
+        axis="horizontal"
+        offset={bigPictureHorizontal}
+        onChange={(value) => setOffset('bigpicture', 'horizontal', value)}
+        onReset={() => resetOffset('bigpicture', 'horizontal')}
+      />
+      <HeroOffsetControl
+        label="Big Picture"
+        axis="vertical"
+        offset={bigPictureVertical}
+        onChange={(value) => setOffset('bigpicture', 'vertical', value)}
+        onReset={() => resetOffset('bigpicture', 'vertical')}
+      />
+      <HeroOffsetControl
+        label="Desktop"
+        axis="horizontal"
+        offset={desktopHorizontal}
+        onChange={(value) => setOffset('desktop', 'horizontal', value)}
+        onReset={() => resetOffset('desktop', 'horizontal')}
+      />
+      <HeroOffsetControl
+        label="Desktop"
+        axis="vertical"
+        offset={desktopVertical}
+        onChange={(value) => setOffset('desktop', 'vertical', value)}
+        onReset={() => resetOffset('desktop', 'vertical')}
+      />
+    </div>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
   return (
-    <div className="heroSettingsPage">
-      <style>{settingsStyles}</style>
-      <PanelSection title="CURRENT GAME">
-        <PanelSectionRow>
-          <div className="heroCurrentGameRow">
-            <div>{appid ? `App ${appid}` : 'No Steam app selected'}</div>
-          </div>
-        </PanelSectionRow>
-      </PanelSection>
-
-      <PanelSection title="BIG PICTURE POSITION">
-        <HeroOffsetControl
-          label="Big Picture"
-          axis="horizontal"
-          offset={bigPictureHorizontal}
-          isGamepadUI={isGamepadUI}
-          onChange={(value) => setOffset('bigpicture', 'horizontal', value)}
-          onReset={() => resetOffset('bigpicture', 'horizontal')}
-        />
-        <HeroOffsetControl
-          label="Big Picture"
-          axis="vertical"
-          offset={bigPictureVertical}
-          isGamepadUI={isGamepadUI}
-          onChange={(value) => setOffset('bigpicture', 'vertical', value)}
-          onReset={() => resetOffset('bigpicture', 'vertical')}
-        />
-      </PanelSection>
-
-      <PanelSection title="DESKTOP POSITION">
-        <HeroOffsetControl
-          label="Desktop"
-          axis="horizontal"
-          offset={desktopHorizontal}
-          isGamepadUI={isGamepadUI}
-          onChange={(value) => setOffset('desktop', 'horizontal', value)}
-          onReset={() => resetOffset('desktop', 'horizontal')}
-        />
-        <HeroOffsetControl
-          label="Desktop"
-          axis="vertical"
-          offset={desktopVertical}
-          isGamepadUI={isGamepadUI}
-          onChange={(value) => setOffset('desktop', 'vertical', value)}
-          onReset={() => resetOffset('desktop', 'vertical')}
-        />
+    <div className="artworkNativeSettings">
+      <style>{artworkPositionerSettingsStyles}</style>
+      <PanelSection title="HERO POSITION">
+        {content}
       </PanelSection>
     </div>
   );
@@ -1111,6 +1629,7 @@ const ensureBigPictureIntegration = () => {
   const offsets = readOffsets();
   applyHeroPositionStyles(offsets, bigPictureDocument, 'bigpicture');
   applyHeroPositionStyles(offsets, desktopDocument, 'desktop');
+  applyGamePageHeroStyles(desktopDocument);
   if (bigPictureDocument) {
     observeArtworkDocument(bigPictureDocument, 'bigpicture');
   }
@@ -1152,7 +1671,10 @@ export const stopHeroModule = () => {
     targetDocument.querySelectorAll(`.${MENU_ITEM_CLASS}`).forEach((item) => item.remove());
   });
   menuDocumentSubscriptions.clear();
-  injectedStyleDocuments.forEach((targetDocument) => targetDocument.getElementById(RUNTIME_STYLE_ID)?.remove());
+  injectedStyleDocuments.forEach((targetDocument) => {
+    targetDocument.getElementById(RUNTIME_STYLE_ID)?.remove();
+    targetDocument.getElementById(GAME_PAGE_HERO_STYLE_ID)?.remove();
+  });
   injectedStyleDocuments.forEach((targetDocument) => {
     targetDocument.querySelectorAll<HTMLImageElement>(`[${DESKTOP_APPLIED_ATTRIBUTE}]`).forEach(restoreDesktopHeroImage);
     targetDocument.querySelectorAll<HTMLImageElement>(`[${BIG_PICTURE_TARGET_ATTRIBUTE}]`)
@@ -1164,6 +1686,8 @@ export const stopHeroModule = () => {
 };
 
 export function initializeHeroModule() {
+  gamePageHeroSettings = readGamePageHeroSettings();
+  window.localStorage.setItem(GAME_PAGE_HERO_SETTINGS_STORAGE_KEY, JSON.stringify(gamePageHeroSettings));
   if (!window.localStorage.getItem(STORAGE_KEY)) {
     const legacyOffsets = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacyOffsets) window.localStorage.setItem(STORAGE_KEY, legacyOffsets);

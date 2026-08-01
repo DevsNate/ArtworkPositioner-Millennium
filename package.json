@@ -1,6 +1,6 @@
 {
-  "name": "artwork-positioner",
-  "version": "1.0.0",
+  "name": "artwork-and-logo-positioner",
+  "version": "1.1",
   "description": "A combined Millennium plugin for positioning Steam logos and heroes.",
   "type": "module",
   "main": "./frontend/index.jsx",

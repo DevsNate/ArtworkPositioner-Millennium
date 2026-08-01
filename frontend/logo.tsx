@@ -1,20 +1,54 @@
-import { callable, findModule, DialogButton, Field, TextField, Toggle } from "@steambrew/client";
+import { callable, findModule, DialogButton, DropdownItem, Field, Toggle } from "@steambrew/client";
 import { createRoot } from "react-dom/client";
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { subscribeToDocument } from "./window-runtime";
 
 declare global {
     var uiStore: any;
 }
 
+type DoneButtonPosition =
+    | "top_left"
+    | "top_middle"
+    | "top_right"
+    | "middle_left"
+    | "middle_right"
+    | "bottom_left"
+    | "bottom_middle"
+    | "bottom_right";
+
+const DEFAULT_DONE_BUTTON_POSITION: DoneButtonPosition = "bottom_right";
+const DONE_BUTTON_POSITIONS: Array<{ data: DoneButtonPosition; label: string }> = [
+    { data: "top_left", label: "Top Left" },
+    { data: "top_middle", label: "Top Middle" },
+    { data: "top_right", label: "Top Right" },
+    { data: "middle_left", label: "Middle Left" },
+    { data: "middle_right", label: "Middle Right" },
+    { data: "bottom_left", label: "Bottom Left" },
+    { data: "bottom_middle", label: "Bottom Middle" },
+    { data: "bottom_right", label: "Bottom Right" },
+];
+
+const DONE_BUTTON_POSITION_VALUES = new Set<DoneButtonPosition>(
+    DONE_BUTTON_POSITIONS.map(({ data }) => data),
+);
+
+function normalizeDoneButtonPosition(value: unknown): DoneButtonPosition {
+    return DONE_BUTTON_POSITION_VALUES.has(value as DoneButtonPosition)
+        ? value as DoneButtonPosition
+        : DEFAULT_DONE_BUTTON_POSITION;
+}
+
 type PluginConfig = {
     context_menu: boolean;
     show_button: boolean;
+    done_button_position: DoneButtonPosition;
 }
 
 var pluginConfig: PluginConfig = {
     context_menu: true,
-    show_button: true
+    show_button: true,
+    done_button_position: DEFAULT_DONE_BUTTON_POSITION,
 };
 
 const LOGO_CONFIG_KEY = "artwork-positioner:logo:config:v1";
@@ -77,6 +111,11 @@ function scheduleLogoDataSave() {
     });
 }
 
+function saveLogoConfig() {
+    localStorage.setItem(LOGO_CONFIG_KEY, JSON.stringify(pluginConfig));
+    scheduleLogoDataSave();
+}
+
 function savePositionDatabase() {
     localStorage.setItem(LOGO_DATABASE_KEY, JSON.stringify(posDB));
     scheduleLogoDataSave();
@@ -108,13 +147,28 @@ function isPercentPosition(position: LegacyPosition | PercentPosition | undefine
         && Number.isFinite(position.y);
 }
 
+function resolveLogoLowerBoundary(topCapsuleDiv: HTMLElement) {
+    const topCapsuleRect = topCapsuleDiv.getBoundingClientRect();
+    const headerContainer = topCapsuleDiv.parentElement;
+    const gameDetailsContainer = headerContainer?.nextElementSibling as HTMLElement | null;
+    const gameDetailsRect = gameDetailsContainer?.getBoundingClientRect();
+
+    if (gameDetailsRect
+        && Number.isFinite(gameDetailsRect.top)
+        && gameDetailsRect.width > 0
+        && gameDetailsRect.top >= topCapsuleRect.bottom) {
+        return gameDetailsRect.top;
+    }
+    return topCapsuleRect.bottom;
+}
+
 function clampLogoTopAbovePlaybar(logoElement: HTMLElement, topCapsuleDiv: HTMLElement, nextTop: number) {
     const logoRect = logoElement.getBoundingClientRect();
     const topCapsuleRect = topCapsuleDiv.getBoundingClientRect();
     if (!Number.isFinite(nextTop) || logoRect.width <= 0 || logoRect.height <= 0 || topCapsuleRect.height <= 0) {
         return nextTop;
     }
-    const maxTop = logoElement.offsetTop + (topCapsuleRect.bottom - logoRect.bottom);
+    const maxTop = logoElement.offsetTop + (resolveLogoLowerBoundary(topCapsuleDiv) - logoRect.bottom);
     if (!Number.isFinite(maxTop)) {
         return nextTop;
     }
@@ -545,16 +599,43 @@ export async function attachLogoToPopup(popup: any) {
         if (!doneButton) {
             doneButton = popupDocument.createElement("div");
             doneButton.className = "logo-move-done-button";
-            doneButton.style.position = isBigPicture ? "fixed" : "absolute";
-            doneButton.style.right = isBigPicture ? "32px" : "20px";
-            doneButton.style.top = isBigPicture ? "64px" : "";
-            doneButton.style.bottom = isBigPicture ? "" : "20px";
-            doneButton.style.zIndex = isBigPicture ? "10000" : "100";
             createRoot(doneButton).render(
                 <DialogButton style={{width: "fit-content", padding: "0px 20px"}} onClick={endEditing}>Done</DialogButton>
             );
             buttonHost.appendChild(doneButton);
         }
+
+        const horizontalGap = isBigPicture ? "32px" : "20px";
+        const topGap = isBigPicture ? "64px" : "20px";
+        const bottomGap = isBigPicture ? "32px" : "20px";
+        const position = normalizeDoneButtonPosition(pluginConfig.done_button_position);
+
+        doneButton.style.position = isBigPicture ? "fixed" : "absolute";
+        doneButton.style.zIndex = isBigPicture ? "10000" : "100";
+        doneButton.style.left = "";
+        doneButton.style.right = "";
+        doneButton.style.top = "";
+        doneButton.style.bottom = "";
+        doneButton.style.transform = "";
+
+        if (position.endsWith("_left")) {
+            doneButton.style.left = horizontalGap;
+        } else if (position.endsWith("_right")) {
+            doneButton.style.right = horizontalGap;
+        } else {
+            doneButton.style.left = "50%";
+            doneButton.style.transform = "translateX(-50%)";
+        }
+
+        if (position.startsWith("top_")) {
+            doneButton.style.top = topGap;
+        } else if (position.startsWith("bottom_")) {
+            doneButton.style.bottom = bottomGap;
+        } else {
+            doneButton.style.top = "50%";
+            doneButton.style.transform = `${doneButton.style.transform} translateY(-50%)`.trim();
+        }
+
         doneButton.style.display = runtimeState.kind === "plugin" && runtimeState.appId === elements.appId ? "" : "none";
     };
 
@@ -621,16 +702,42 @@ export async function attachLogoToPopup(popup: any) {
             saveEditDraft();
         };
 
+        const onDoubleClick = (event: MouseEvent) => {
+            if (runtimeState.kind !== "plugin"
+                || runtimeState.appId !== elements.appId
+                || (event.target as Element | null)?.closest?.(".logo-resize-grid")) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            endEditing();
+        };
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape"
+                || runtimeState.kind !== "plugin"
+                || runtimeState.appId !== elements.appId) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            endEditing();
+        };
+
         logo.addEventListener("pointerdown", onPointerDown);
         logo.addEventListener("pointermove", onPointerMove);
         logo.addEventListener("pointerup", onPointerEnd);
         logo.addEventListener("pointercancel", onPointerEnd);
+        logo.addEventListener("dblclick", onDoubleClick);
+        popupWindow.addEventListener("keydown", onKeyDown, true);
 
         detachDragHandler = () => {
             logo.removeEventListener("pointerdown", onPointerDown);
             logo.removeEventListener("pointermove", onPointerMove);
             logo.removeEventListener("pointerup", onPointerEnd);
             logo.removeEventListener("pointercancel", onPointerEnd);
+            logo.removeEventListener("dblclick", onDoubleClick);
+            popupWindow.removeEventListener("keydown", onKeyDown, true);
             logo.classList.remove("logopos-header");
             logo.style.cursor = previousCursor;
             logo.style.pointerEvents = previousPointerEvents;
@@ -688,8 +795,7 @@ export async function attachLogoToPopup(popup: any) {
                 const parentWidth = elements.positionParent.clientWidth;
                 const parentHeight = elements.positionParent.clientHeight;
                 const parentRect = elements.positionParent.getBoundingClientRect();
-                const capsuleRect = elements.topCapsule.getBoundingClientRect();
-                const safeBottom = capsuleRect.bottom - parentRect.top;
+                const safeBottom = resolveLogoLowerBoundary(elements.topCapsule) - parentRect.top;
                 const minWidth = Math.max(parentWidth * 0.01, 8);
                 const minHeight = Math.max(parentHeight * 0.01, 8);
 
@@ -1072,58 +1178,49 @@ type BoolKeys = {
     [K in keyof PluginConfig]: PluginConfig[K] extends boolean ? K : never
   }[keyof PluginConfig];
 
-type StringKeys = {
-    [K in keyof PluginConfig]: PluginConfig[K] extends string ? K : never
-}[keyof PluginConfig];
-
-type SingleSettingProps =
-  | { type: "bool"; name: BoolKeys; label: string; description: string }
-  | { type: "text"; name: StringKeys; label: string; description: string };
+type SingleSettingProps = { name: BoolKeys; label: string; description: string };
 
 const SingleSetting = (props: SingleSettingProps) => {
     const [boolValue, setBoolValue] = useState(false);
 
-    const saveConfig = () => {
-        localStorage.setItem(LOGO_CONFIG_KEY, JSON.stringify(pluginConfig));
-        scheduleLogoDataSave();
-    };
+    useEffect(() => setBoolValue(pluginConfig[props.name]), []);
 
-    useEffect(() => {
-        if (props.type === "bool") {
-            setBoolValue(pluginConfig[props.name]);
-        }
-    }, []);
-
-    if (props.type === "bool") {
-        return (
-            <Field label={props.label} description={props.description} bottomSeparator="standard" focusable>
-                <Toggle value={boolValue} onChange={(value) => {
-                    setBoolValue(value);
-                    pluginConfig[props.name] = value;
-                    saveConfig();
-                    refreshControllers.forEach((refresh) => refresh());
-                }} />
-            </Field>
-        );
-    } else if (props.type === "text") {
-        return (
-            <Field label={props.label} description={props.description} bottomSeparator="standard" focusable>
-                <TextField defaultValue={pluginConfig[props.name]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { (pluginConfig as any)[props.name] = e.currentTarget.value; saveConfig(); }} />
-            </Field>
-        );
-    } else {
-        return (
-            <div>This should not happen...</div>
-        );
-    }
+    return (
+        <Field label={props.label} description={props.description} bottomSeparator="standard" focusable>
+            <Toggle value={boolValue} onChange={(value) => {
+                setBoolValue(value);
+                pluginConfig[props.name] = value;
+                saveLogoConfig();
+                refreshControllers.forEach((refresh) => refresh());
+            }} />
+        </Field>
+    );
 }
 
 export const LogoSettingsContent = () => {
+    const [doneButtonPosition, setDoneButtonPosition] = useState<DoneButtonPosition>(
+        () => normalizeDoneButtonPosition(pluginConfig.done_button_position),
+    );
+
     return (
-        <div>
-            <SingleSetting name="context_menu" type="bool" label="Context menu option" description="Add Move/Resize Logo to the game context menu" />
-            <SingleSetting name="show_button" type="bool" label="Show button" description="Add ML button to application page" />
-            <DialogButton onClick={async (e) => {
+        <div className="artworkNativeSettingStack">
+            <SingleSetting name="context_menu" label="Context menu shortcut" description="Add Move/Resize Logo to each game's context menu." />
+            <SingleSetting name="show_button" label="Page shortcut" description="Show the ML shortcut on the game page." />
+            <DropdownItem
+                label="Done button position"
+                description="Choose where Done appears while moving or resizing a logo."
+                rgOptions={DONE_BUTTON_POSITIONS}
+                selectedOption={doneButtonPosition}
+                onChange={(option) => {
+                    const nextPosition = normalizeDoneButtonPosition(option.data);
+                    setDoneButtonPosition(nextPosition);
+                    pluginConfig.done_button_position = nextPosition;
+                    saveLogoConfig();
+                    refreshControllers.forEach((refresh) => refresh());
+                }}
+            />
+            <div className="artworkNativeActions">
+                <DialogButton onClick={async (e) => {
                 console.log("[steam-logo-pos] Importing database");
 
                 const openTag = (e.target as HTMLElement).ownerDocument.createElement("input");
@@ -1148,12 +1245,13 @@ export const LogoSettingsContent = () => {
 
                 (e.target as HTMLElement).parentElement!.appendChild(openTag);
                 openTag.click();
-            }}>Import database</DialogButton>
-            <DialogButton onClick={async () => {
+                }}>Import database</DialogButton>
+                <DialogButton onClick={async () => {
                 console.log("[steam-logo-pos] Exporting database");
                 const exportText = "data:text/plain;base64," + btoa(JSON.stringify(posDB));
                 SteamClient.Browser.StartDownload(exportText);
-            }}>Export database</DialogButton>
+                }}>Export database</DialogButton>
+            </div>
         </div>
     );
 };
@@ -1184,7 +1282,11 @@ export async function initializeLogoModule() {
 
     // Browser storage is a migration/fallback source. Once a record is on disk,
     // the disk copy wins so a stale Steam web context cannot roll it backward.
-    pluginConfig = { ...pluginConfig, ...storedConfig, ...backendData.config };
+    const mergedConfig = { ...pluginConfig, ...storedConfig, ...backendData.config };
+    pluginConfig = {
+        ...mergedConfig,
+        done_button_position: normalizeDoneButtonPosition(mergedConfig.done_button_position),
+    };
     posDB = { ...posDB, ...storedDB, ...backendData.positions };
     localStorage.setItem(LOGO_CONFIG_KEY, JSON.stringify(pluginConfig));
     savePositionDatabase();
