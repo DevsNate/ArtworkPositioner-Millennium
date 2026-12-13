@@ -1,5 +1,6 @@
 .millennium/
 node_modules/
+dist/
 .diagnostics/
 .agents/
 .codex/
@@ -7,11 +8,12 @@ node_modules/
 # Runtime-generated user data
 offsets.json
 logo-data.json
-.hero-offsets-migrated-v1
-generated/hero-position.css
+settings.json
+generated/
 *.previous
 *.tmp
 
-# Local release artifacts
 release/
 *.zip
+.millennium/lsp/
+.luarc.json

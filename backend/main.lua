@@ -1,21 +1,27 @@
+-- Artwork & Logo Positioner backend: saved positions on disk, one-time
+-- migration, and the serve-time patches that make Steam's own render code ask
+-- the plugin where the logo and hero go.
 local logger = require("logger")
 local millennium = require("millennium")
 local fs = require("fs")
 local json = require("json")
 
-local function resolve_plugin_dir()
-    local source = debug.getinfo(1, "S").source or ""
-    if source:sub(1, 1) == "@" then source = source:sub(2) end
-    return source:match("^(.+)[/\\]backend[/\\][^/\\]+$")
-        or fs.join(millennium.steam_path(), "millennium", "plugins", "artwork-positioner")
-end
-
-local PLUGIN_DIR = resolve_plugin_dir()
-local SETTINGS_FILE = fs.join(PLUGIN_DIR, "offsets.json")
-local GENERATED_CSS_FILE = fs.join(PLUGIN_DIR, "generated", "hero-position.css")
+-- Same folder v1.1 used, so existing data stays where it is.
+local PLUGIN_DIR = fs.join(millennium.steam_path(), "millennium", "plugins", "artwork-positioner")
+local OFFSETS_FILE = fs.join(PLUGIN_DIR, "offsets.json")
 local LOGO_DATA_FILE = fs.join(PLUGIN_DIR, "logo-data.json")
-local LEGACY_SETTINGS_FILE = fs.join(millennium.steam_path(), "millennium", "plugins", "hero-position", "offsets.json")
+local SETTINGS_FILE = fs.join(PLUGIN_DIR, "settings.json")
+local GENERATED_CSS_FILE = fs.join(PLUGIN_DIR, "generated", "hero-position.css")
+local LEGACY_HERO_FILE = fs.join(millennium.steam_path(), "millennium", "plugins", "hero-position", "offsets.json")
 local MIGRATION_MARKER_FILE = fs.join(PLUGIN_DIR, ".hero-offsets-migrated-v1")
+-- v1.1's own code, still in the data folder when it hasn't been removed.
+local LEGACY_CODE_FILES = {
+    fs.join(PLUGIN_DIR, "plugin.json"),
+    fs.join(PLUGIN_DIR, ".millennium", "Dist", "index.js"),
+}
+
+local OFFSET_MIN = -600
+local OFFSET_MAX = 600
 
 local function read_file(path)
     local file = io.open(path, "rb")
@@ -34,6 +40,7 @@ local function write_file(path, body)
     return true
 end
 
+-- Writes through a temporary file so a failed write never leaves a half file.
 local function write_file_safely(path, body)
     local temporary = path .. ".tmp"
     local previous = path .. ".previous"
@@ -43,15 +50,13 @@ local function write_file_safely(path, body)
 
     os.remove(previous)
     if read_file(path) then
-        local moved_existing = os.rename(path, previous)
-        if not moved_existing then
+        if not os.rename(path, previous) then
             os.remove(temporary)
             return false
         end
     end
 
-    local installed = os.rename(temporary, path)
-    if not installed then
+    if not os.rename(temporary, path) then
         if read_file(previous) then os.rename(previous, path) end
         os.remove(temporary)
         return false
@@ -61,215 +66,239 @@ local function write_file_safely(path, body)
     return true
 end
 
-local function parse_offset_key(key)
+local function decode_json_object(body)
+    if not body or body == "" then return nil end
+    body = tostring(body)
+    body = string.gsub(body, "^\239\187\191", "")
+    local ok, value = pcall(json.decode, body)
+    if not ok or type(value) ~= "table" then return nil end
+    return value
+end
+
+local function is_offset_key(key)
     key = tostring(key or "")
-    local appid = string.match(key, "^desktop%-vertical:(%d+)$")
-    if appid then return "Desktop", "vertical", appid end
-    appid = string.match(key, "^vertical:(%d+)$")
-    if appid then return "Big Picture", "vertical", appid end
-    appid = string.match(key, "^desktop:(%d+)$")
-    if appid then return "Desktop", "horizontal", appid end
-    appid = string.match(key, "^(%d+)$")
-    if appid then return "Big Picture", "horizontal", appid end
-    return nil, nil, nil
+    return string.match(key, "^desktop%-vertical:%d+$")
+        or string.match(key, "^vertical:%d+$")
+        or string.match(key, "^desktop:%d+$")
+        or string.match(key, "^%d+$")
 end
 
 local function decode_offsets(body)
-    if not body or body == "" then return {} end
-    body = tostring(body)
-    body = string.gsub(body, "^\239\187\191", "")
-    body = string.gsub(body, "^%s+", "")
-    body = string.gsub(body, "%s+$", "")
-    local ok, value = pcall(json.decode, body)
-    if not ok or type(value) ~= "table" then return {} end
-
+    local value = decode_json_object(body) or {}
     local clean = {}
-    for storage_key, offset in pairs(value) do
-        local key_text = tostring(storage_key or "")
-        local offset_number = tonumber(offset)
-        local _, _, appid = parse_offset_key(key_text)
-        if appid and offset_number then
-            offset_number = math.floor(offset_number + 0.5)
-            if offset_number < -600 then offset_number = -600 end
-            if offset_number > 600 then offset_number = 600 end
-            if offset_number ~= 0 then clean[key_text] = offset_number end
+    for key, offset in pairs(value) do
+        local number = tonumber(offset)
+        if is_offset_key(key) and number then
+            number = math.floor(number + 0.5)
+            if number < OFFSET_MIN then number = OFFSET_MIN end
+            if number > OFFSET_MAX then number = OFFSET_MAX end
+            if number ~= 0 then clean[tostring(key)] = number end
         end
     end
     return clean
 end
 
-local function load_offsets()
-    return decode_offsets(read_file(SETTINGS_FILE))
-end
-
-local function css_for_offsets(offsets)
-    local parts = { "/* Generated by Artwork Positioner. Do not edit by hand. */" }
-    local positions = {}
-
-    for storage_key, offset in pairs(offsets) do
-        local mode, axis, appid = parse_offset_key(storage_key)
-        if mode and appid then
-            local position_key = mode .. ":" .. appid
-            positions[position_key] = positions[position_key] or {
-                mode = mode,
-                appid = appid,
-                horizontal = 0,
-                vertical = 0,
-            }
-            positions[position_key][axis] = offset
-        end
-    end
-
-    local position_keys = {}
-    for key, _ in pairs(positions) do position_keys[#position_keys + 1] = key end
-    table.sort(position_keys)
-
-    for _, position_key in ipairs(position_keys) do
-        local position = positions[position_key]
-        local appid = position.appid
-        local selectors
-        if position.mode == "Big Picture" then
-            selectors = {
-                "[data-artwork-positioner-bigpicture-hero-appid=\"" .. appid .. "\"]",
-            }
-        else
-            selectors = {
-                "img[src*=\"/customimages/" .. appid .. "_hero.\"]",
-                "img[src*=\"/" .. appid .. "_hero.\"]",
-                "img[src*=\"/" .. appid .. "_library_hero\"]",
-                "img[src*=\"/librarycache/" .. appid .. "/hero\"]",
-                "img[src*=\"/librarycache/" .. appid .. "/library_hero\"]",
-                "img[src*=\"/apps/" .. appid .. "/library_hero\"]",
-                "img[src*=\"/assets/" .. appid .. "/\"][src*=\"/library_hero\"]",
-            }
-        end
-        local horizontal_direction = position.horizontal < 0 and "-" or "+"
-        local vertical_direction = position.vertical < 0 and "-" or "+"
-        parts[#parts + 1] = "/* " .. position.mode .. ": App " .. appid .. " */"
-        parts[#parts + 1] = table.concat(selectors, ",\n") .. " {"
-        parts[#parts + 1] = "  object-position: calc(50% " .. horizontal_direction .. " " .. tostring(math.abs(position.horizontal)) .. "px) calc(50% " .. vertical_direction .. " " .. tostring(math.abs(position.vertical)) .. "px) !important;"
-        parts[#parts + 1] = "}"
-    end
-
-    return table.concat(parts, "\n") .. "\n"
-end
-
-local function persist_offsets(offsets)
-    if not write_file_safely(SETTINGS_FILE, json.encode(offsets)) then
-        return false, "write_settings_failed"
-    end
-
-    if not write_file_safely(GENERATED_CSS_FILE, css_for_offsets(offsets)) then
-        return false, "write_generated_css_failed"
-    end
-
-    return true, nil
-end
-
-local function migrate_legacy_offsets()
-    if read_file(MIGRATION_MARKER_FILE) then return end
-
-    local legacy_offsets = decode_offsets(read_file(LEGACY_SETTINGS_FILE))
-    local current_offsets = load_offsets()
-    for storage_key, offset in pairs(legacy_offsets) do
-        if current_offsets[storage_key] == nil then current_offsets[storage_key] = offset end
-    end
-
-    local ok, error_code = persist_offsets(current_offsets)
-    if not ok then
-        logger:error("Could not migrate Hero Position offsets: " .. tostring(error_code))
-        return
-    end
-    write_file(MIGRATION_MARKER_FILE, "migrated\n")
-end
-
-local function result(ok, error_code)
-    return json.encode({ ok = ok, error = error_code })
-end
-
 local function decode_logo_data(body)
-    if not body or body == "" then return { version = 1, config = {}, positions = {} } end
-    local ok, value = pcall(json.decode, tostring(body))
-    if not ok or type(value) ~= "table" then
-        return { version = 1, config = {}, positions = {} }
-    end
+    local value = decode_json_object(body) or {}
     if type(value.config) ~= "table" then value.config = {} end
     if type(value.positions) ~= "table" then value.positions = {} end
     value.version = 1
     return value
 end
 
-function get_logo_data()
-    return json.encode(decode_logo_data(read_file(LOGO_DATA_FILE)))
+local function decode_settings(body)
+    local value = decode_json_object(body) or {}
+    value.version = 1
+    return value
 end
 
+local function result(ok, error_code)
+    return json.encode({ ok = ok, error = error_code })
+end
+
+local function has_legacy_code()
+    for _, path in ipairs(LEGACY_CODE_FILES) do
+        if read_file(path) then return true end
+    end
+    return false
+end
+
+-- Everything the frontend needs at startup, in one call.
+---@ffi
+---@return string
+function get_state()
+    return json.encode({
+        ok = true,
+        logo = decode_logo_data(read_file(LOGO_DATA_FILE)),
+        offsets = decode_offsets(read_file(OFFSETS_FILE)),
+        settings = decode_settings(read_file(SETTINGS_FILE)),
+        settings_saved = read_file(SETTINGS_FILE) ~= nil,
+        legacy_code = has_legacy_code(),
+    })
+end
+
+---@ffi
+---@param data_json string
+---@return string
 function set_logo_data(data_json)
-    if type(data_json) == "table" then data_json = data_json.data_json end
-    local data = decode_logo_data(tostring(data_json or "{}"))
+    local data = decode_logo_data(data_json)
     if not write_file_safely(LOGO_DATA_FILE, json.encode(data)) then
         return result(false, "write_logo_data_failed")
     end
     return result(true, nil)
 end
 
+---@ffi
+---@param offsets_json string
+---@return string
 function set_hero_offsets(offsets_json)
-    if type(offsets_json) == "table" then offsets_json = offsets_json.offsets_json end
-    local ok, error_code = persist_offsets(decode_offsets(tostring(offsets_json or "{}")))
-    return result(ok, error_code)
+    if not write_file_safely(OFFSETS_FILE, json.encode(decode_offsets(offsets_json))) then
+        return result(false, "write_offsets_failed")
+    end
+    return result(true, nil)
 end
 
-function get_hero_offsets()
-    return json.encode(load_offsets())
+---@ffi
+---@param settings_json string
+---@return string
+function set_settings(settings_json)
+    if not write_file_safely(SETTINGS_FILE, json.encode(decode_settings(settings_json))) then
+        return result(false, "write_settings_failed")
+    end
+    return result(true, nil)
 end
 
-function set_hero_offset(appid, offset)
-    if type(appid) == "table" then
-        local params = appid
-        appid = params.appid
-        offset = params.offset
+-- Hero Position's offsets.json, merged once without overwriting newer values.
+local function migrate_legacy_hero_offsets()
+    if read_file(MIGRATION_MARKER_FILE) then return end
+    local legacy = decode_offsets(read_file(LEGACY_HERO_FILE))
+    local current = decode_offsets(read_file(OFFSETS_FILE))
+    local changed = false
+    for key, offset in pairs(legacy) do
+        if current[key] == nil then
+            current[key] = offset
+            changed = true
+        end
     end
-
-    appid = tostring(appid or "")
-    offset = tonumber(offset)
-    local _, _, parsed_appid = parse_offset_key(appid)
-    if not parsed_appid or not offset then
-        return result(false, "invalid_offset")
+    if changed and not write_file_safely(OFFSETS_FILE, json.encode(current)) then
+        logger:error("Could not migrate Hero Position offsets")
+        return
     end
-
-    offset = math.floor(offset + 0.5)
-    if offset < -600 then offset = -600 end
-    if offset > 600 then offset = 600 end
-
-    local offsets = load_offsets()
-    if offset == 0 then offsets[appid] = nil else offsets[appid] = offset end
-
-    local ok, error_code = persist_offsets(offsets)
-    return result(ok, error_code)
-end
-
-local function refresh_generated_css()
-    if not write_file_safely(GENERATED_CSS_FILE, css_for_offsets(load_offsets())) then
-        logger:error("Could not refresh plugin-owned Hero Position CSS: " .. tostring(GENERATED_CSS_FILE))
-    end
+    write_file(MIGRATION_MARKER_FILE, "migrated\n")
 end
 
 local function on_load()
-    logger:info("Artwork Positioner backend loaded")
-    migrate_legacy_offsets()
-    refresh_generated_css()
+    logger:info("Artwork & Logo Positioner backend loaded")
+    migrate_legacy_hero_offsets()
+    -- v1.1's generated hero CSS isn't used any more.
+    os.remove(GENERATED_CSS_FILE)
     millennium.ready()
 end
 
-local function on_frontend_loaded()
-    refresh_generated_css()
+local function on_unload()
+    logger:info("Artwork & Logo Positioner backend unloaded")
 end
 
-local function on_unload()
-    logger:info("Artwork Positioner backend unloaded")
-end
+-- Serve-time hooks --------------------------------------------------------
+-- Millennium edits Steam's UI bundle as it is served. Every call is guarded, so
+-- Steam renders exactly as stock while the frontend is missing or still loading.
+-- Steam serves sp.js today; newer builds split it into chunk~*.js files.
+local SELF = [[(window.PLUGIN_LIST&&#{{self}})]]
+local BUNDLE = [[(sp|chunk~[0-9a-f]+)\.js]]
+
+local patches = {
+    -- Game page: tell the top capsule whether it's in Big Picture.
+    {
+        file = BUNDLE,
+        find = [[fnOnLogoLoaded:this\.OnLogoLoaded,[^{}]{0,200}?appid:this\.props\.overview\.appid,]],
+        transforms = {
+            {
+                match = [[appid:this\.props\.overview\.appid,]],
+                replace = [[appid:this.props.overview.appid,apGamepad:!!this.context?.IN_GAMEPADUI,]],
+            },
+        },
+    },
+    -- Top capsule: the hero gets its crop, the logo box its geometry, and the
+    -- plugin's editor is mounted after Steam's own children.
+    {
+        file = BUNDLE,
+        find = [[\{ref:this\.m_refBackgroundImage,bLowPerfMode:this\.props\.bLowPerfMode,appid:this\.props\.appid,[\s\S]{0,1500}?this\.props\.children,]],
+        transforms = {
+            {
+                match = [[bLowPerfMode:this\.props\.bLowPerfMode,appid:this\.props\.appid,]],
+                replace = [[bLowPerfMode:this.props.bLowPerfMode,appid:this.props.appid,apStyle:]] .. SELF .. [[?.heroStyle?.(this.props.appid,this.props.apGamepad),]],
+            },
+            {
+                match = [[\{strLogoImageURL:]],
+                replace = [[{apBox:]] .. SELF .. [[?.logoBox?.(this.props.appid,this.props.apGamepad,this.props.editMode),strLogoImageURL:]],
+            },
+            {
+                match = [[this\.props\.children,]],
+                replace = [[this.props.children,]] .. SELF .. [[?.capsuleOverlay?.(this),]],
+            },
+        },
+    },
+    -- Logo box: Steam's computed left/top/width/height, or the saved geometry.
+    {
+        file = BUNDLE,
+        find = [[\(([\w$]+)\)\{(const|let)\{logoPosition:[\w$]+,strLogoImageURL:[\s\S]{0,400}?\{left:`\$\{[\w$]+\}%`,top:`\$\{[\w$]+\}%`,width:`\$\{[\w$]+\.nWidthPct\}%`,height:`\$\{[\w$]+\.nHeightPct\}%`\}]],
+        transforms = {
+            {
+                match = [[\(([\w$]+)\)(\{(?:const|let)\{logoPosition:[\s\S]*?)(\{left:`\$\{[\w$]+\}%`,top:`\$\{[\w$]+\}%`,width:`\$\{[\w$]+\.nWidthPct\}%`,height:`\$\{[\w$]+\.nHeightPct\}%`\})]],
+                replace = [[(\1)\2(]] .. SELF .. [[?.applyLogoBox?.(\1.apBox,\3)??\3)]],
+            },
+        },
+    },
+    -- Hero image: the saved crop as object-position.
+    {
+        file = BUNDLE,
+        find = [[rgSources:this\.props\.rgHeaderImages,className:]],
+        transforms = {
+            {
+                match = [[rgSources:this\.props\.rgHeaderImages,className:]],
+                replace = [[rgSources:this.props.rgHeaderImages,style:]] .. SELF .. [[?.applyHeroStyle?.(this.props.apStyle),className:]],
+            },
+        },
+    },
+    -- Header right-click menu: the editors at the end; Steam's "Adjust Logo
+    -- Position" gives way to them, and "Reset Logo Position" covers both.
+    {
+        file = BUNDLE,
+        find = [=[ShowContextMenu\([\w$]+\)\{[\s\S]{0,1600}?["`]#CustomArt_ResetLogoPosition["`]\)\}\)\]]=],
+        transforms = {
+            {
+                match = [[&&!this\.state\.bEditMode&&]],
+                replace = [[&&!this.state.bEditMode&&!]] .. SELF .. [[?.hidesNativeLogoEdit?.(this)&&]],
+            },
+            {
+                match = [[([\w$]+)&&this\.state\.customLogoPosition&&\(this\.state\.logoPosition\|\|this\.props\.overview\.BIsModOrShortcut\(\)\)&&]],
+                replace = [[\1&&(]] .. SELF .. [[?.hasLogoPosition?.(this)||this.state.customLogoPosition&&(this.state.logoPosition||this.props.overview.BIsModOrShortcut()))&&]],
+            },
+            {
+                match = [[onSelected:this\.OnResetLogoPosition,]],
+                replace = [[onSelected:]] .. SELF .. [[?.resetLogo?.(this)??this.OnResetLogoPosition,]],
+            },
+            {
+                match = [=[(["`]#CustomArt_ResetLogoPosition["`]\)\}\))\]]=],
+                replace = [[\1,]] .. SELF .. [[?.heroMenuItems?.(this)]] .. "]",
+            },
+        },
+    },
+    -- Library context menu: the editors after Manage, on the game's own page.
+    {
+        file = BUNDLE,
+        find = [[![\w$.]+\.BKioskModeLocked\(\)&&this\.BuildManageSubmenu\([\w$]+,[\w$]+,[\w$]+\),]],
+        transforms = {
+            {
+                match = [[(![\w$.]+\.BKioskModeLocked\(\))&&this\.BuildManageSubmenu\(([\w$]+),([\w$]+),([\w$]+)\),]],
+                replace = [[\1&&this.BuildManageSubmenu(\2,\3,\4),\1&&]] .. SELF .. [[?.libraryMenuItems?.(\2,this),]],
+            },
+        },
+    },
+}
 
 return {
     on_load = on_load,
-    on_frontend_loaded = on_frontend_loaded,
     on_unload = on_unload,
+    patches = patches,
 }

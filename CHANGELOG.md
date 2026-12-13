@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.0 - 2026-12-13
+
+### Changed
+
+- Rebuilt on Steam's own game-page code (serve-time patches) instead of watching the page: no polling, MutationObserver or style rewriting. Logos and heroes are drawn by Steam at the saved positions from the first frame.
+- Packaged as a single `.star` file.
+- The logo editor uses Steam's own resize grid, and both editors show only Reset, Cancel and Done in the chosen corner.
+- The hero is now adjusted by dragging the banner on the page. The separate hero window is gone.
+- Menu items appear only on the game's own page, and arrive with the menu.
+
+### Added
+
+- **Adjust Hero Position...** and **Move/Resize Logo** in the header artwork's right-click menu, where they replace Steam's **Adjust Logo Position**.
+- **Reset Logo Position** also clears the plugin's position.
+- Done without changes no longer saves anything.
+- Moves keep part of the logo on screen.
+
+### Fixed
+
+- Steam's own **Adjust Logo Position** no longer wipes the plugin's position just by opening it. Its Done hands the logo back to Steam.
+- Reopening the editor starts from the exact saved geometry.
+- Browser-storage data from 1.1 is imported once, so removed positions don't come back.
+- Saved data is never overwritten when Steam's backend isn't ready at startup.
+
 ## 1.1 - 2026-08-01
 
 ### Added

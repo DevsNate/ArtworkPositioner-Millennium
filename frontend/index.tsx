@@ -1,57 +1,57 @@
-import { definePlugin, IconsModule, Millennium, PanelSection } from '@steambrew/client';
-import { attachLogoToPopup, initializeLogoModule, LogoSettingsContent, stopLogoModule } from './logo';
-import {
-  attachHeroToPopup,
-  artworkPositionerSettingsStyles,
-  GamePageHeroSettingsContent,
-  HeroPositionContent,
-  initializeHeroModule,
-  stopHeroModule,
-} from './hero';
-import { disposeDocumentRuntimes } from './window-runtime';
+// Entry point. The named exports below are what Steam's patched code calls
+// through window.PLUGIN_LIST['artwork-and-logo-positioner'] (backend/main.lua).
+import { definePlugin, IconsModule, MenuItem } from 'millennium';
+import { createStore, type Backend } from './core/store';
+import { createOverlay } from './editor/Overlay';
+import { createSettingsPage } from './settings/SettingsPage';
+import { createHooks } from './steam/hooks';
 
-const ArtworkPositionerSettings = () => (
-  <div className="artworkNativeSettings">
-    <style>{artworkPositionerSettingsStyles}</style>
-    <PanelSection title="LOGO PREFERENCES">
-      <LogoSettingsContent />
-    </PanelSection>
-    <PanelSection title="GAME PAGE PREFERENCES">
-      <GamePageHeroSettingsContent />
-    </PanelSection>
-    <PanelSection title="HERO POSITION">
-      <HeroPositionContent embedded />
-    </PanelSection>
-  </div>
-);
+declare const backend: {
+  get_state(): Promise<unknown>;
+  set_logo_data(json: string): Promise<unknown>;
+  set_hero_offsets(json: string): Promise<unknown>;
+  set_settings(json: string): Promise<unknown>;
+};
 
-export default definePlugin(async () => {
-  console.log('[artwork-positioner] Frontend startup');
-  await initializeLogoModule();
-  initializeHeroModule();
+const store = createStore();
+const hooks = createHooks(store, { Overlay: createOverlay(store), MenuItem: MenuItem as any });
+const SettingsPage = createSettingsPage(store);
 
-  const hookWindow = window as Window & {
-    __ARTWORK_POSITIONER_WINDOW_HOOK__?: (popup: any) => void;
-    __ARTWORK_POSITIONER_WINDOW_HOOK_REGISTERED__?: boolean;
-  };
-  hookWindow.__ARTWORK_POSITIONER_WINDOW_HOOK__ = (popup) => {
-    attachHeroToPopup(popup);
-    void attachLogoToPopup(popup);
-  };
-  if (!hookWindow.__ARTWORK_POSITIONER_WINDOW_HOOK_REGISTERED__ && Millennium.AddWindowCreateHook) {
-    Millennium.AddWindowCreateHook((popup) => hookWindow.__ARTWORK_POSITIONER_WINDOW_HOOK__?.(popup));
-    hookWindow.__ARTWORK_POSITIONER_WINDOW_HOOK_REGISTERED__ = true;
+export const logoBox = hooks.logoBox;
+export const applyLogoBox = hooks.applyLogoBox;
+export const heroStyle = hooks.heroStyle;
+export const applyHeroStyle = hooks.applyHeroStyle;
+export const capsuleOverlay = hooks.capsuleOverlay;
+export const libraryMenuItems = hooks.libraryMenuItems;
+export const heroMenuItems = hooks.heroMenuItems;
+export const hidesNativeLogoEdit = hooks.hidesNativeLogoEdit;
+export const hasLogoPosition = hooks.hasLogoPosition;
+export const resetLogo = hooks.resetLogo;
+
+const steamBackend: Backend = {
+  getState: () => backend.get_state(),
+  setLogoData: (json) => backend.set_logo_data(json),
+  setHeroOffsets: (json) => backend.set_hero_offsets(json),
+  setSettings: (json) => backend.set_settings(json),
+};
+
+/** v1.1 registers this global while it runs; 2.0 stays out of its way until it's gone. */
+const legacyRuntime = () => typeof (window as any).__ARTWORK_POSITIONER_WINDOW_HOOK__ === 'function';
+
+const browserStorage = () => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
   }
+};
 
+export default definePlugin(() => {
+  store.load(steamBackend, browserStorage(), legacyRuntime)
+    .catch((error) => console.error('[artwork-positioner] Could not load saved positions', error));
   return {
     title: 'Artwork & Logo Positioner',
     icon: <IconsModule.Image />,
-    content: <ArtworkPositionerSettings />,
-    onDismount() {
-      hookWindow.__ARTWORK_POSITIONER_WINDOW_HOOK__ = undefined;
-      stopLogoModule();
-      stopHeroModule();
-      disposeDocumentRuntimes();
-    },
+    content: <SettingsPage />,
   };
 });

@@ -1,28 +1,23 @@
 {
-  "name": "artwork-and-logo-positioner",
-  "version": "1.1",
-  "description": "A combined Millennium plugin for positioning Steam logos and heroes.",
   "type": "module",
-  "main": "./frontend/index.jsx",
+  "name": "artwork-and-logo-positioner",
+  "version": "2.0",
+  "description": "Move and resize game logos and pan hero artwork right on the Steam game page.",
   "author": "DevsNate",
   "license": "MIT",
   "packageManager": "pnpm@10.32.1",
   "scripts": {
-    "dev": "millennium-ttc --build dev",
-    "build": "millennium-ttc --build prod"
-  },
-  "dependencies": {
-    "@steambrew/api": "^5.8.4",
-    "@steambrew/client": "^5.8.4",
-    "@steambrew/ttc": "^3.2.6",
-    "@steambrew/webkit": "^5.8.4",
-    "preact": "^10.25.0"
+    "dev": "starlight watch",
+    "build": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && starlight pack --release",
+    "check": "node scripts/run-checks.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepare": "starlight lsp"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.26.0",
-    "@babel/preset-react": "^7.25.9",
-    "@types/react": "16.14.0",
-    "@types/react-dom": "^18.3.0",
-    "@types/webpack": "^5.28.5"
+    "@steambrew/starlight": "^1.1.7",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "fengari": "0.1.5",
+    "typescript": "^5.9.3"
   }
 }

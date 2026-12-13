@@ -1,19 +1,15 @@
-# Artwork & Logo Positioner v1.1
+# Artwork & Logo Positioner v2.0
 
-This release expands game-page customization, improves logo editing, and completely refreshes the settings interface.
+A rebuild that hooks into Steam's own game-page code instead of watching and rewriting the page. Steam now draws your logos and heroes at your saved positions directly. There's no polling, no flicker, and nothing for Steam's re-renders to undo.
 
 ## What's new
 
-- Added game header width, hero-area, and hero-height controls.
-- Added eight selectable positions for the logo editor's Done button.
-- Double-click the logo or press Escape to confirm edits.
-- Redesigned settings with native Steam controls and full-width sliders.
-- Added compact `-10 px | Center | +10 px` hero-position controls.
+- On-page editors for both the logo and the hero. Drag to move, use Steam's own grid to resize, and drag the banner to pan the hero.
+- Just **Reset**, **Cancel** and **Done**, in the corner you choose.
+- **Adjust Hero Position...** and **Move/Resize Logo** in both the cog menu and the header's right-click menu, only on that game's page.
+- **Reset Logo Position** clears the plugin's position as well as Steam's.
+- Ships as one file: `artwork-and-logo-positioner.star`.
 
-## Improvements and fixes
+## Upgrading
 
-- Hero sliders now default to Steam-controlled values instead of estimated overrides.
-- Big Picture offsets affect only the active game-details hero.
-- Logos can be moved and resized down to the actual playbar boundary.
-- Improved slider sizing, alignment, value placement, and button layout.
-- Existing logo positions and per-game hero offsets remain compatible.
+Your positions and offsets carry over from `millennium/plugins/artwork-positioner`. Remove 1.1's code there (`plugin.json`, `.millennium`, `backend`, `frontend`) and keep the `.json` files.
