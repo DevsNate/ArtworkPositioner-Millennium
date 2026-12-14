@@ -41,19 +41,27 @@ img:is([style*="--ap-hero-position"], #ap-hero-position) { object-position: var(
 .ap-hero-surface { position: absolute; inset: 0; pointer-events: auto; cursor: grab; touch-action: none; z-index: 45; }
 .ap-hero-surface.ap-dragging { cursor: grabbing; }
 
-/* Reset / Cancel / Done: three separate Steam buttons in Fluenty's own
-   button colors (its variables; its values are the fallbacks without it).
-   Done is Steam's primary button, in the system accent color. */
+/* Reset / Cancel / Done: three separate Steam buttons. Reset and Cancel
+   look like the header's right-click menu (its panel color, border, blur
+   and text, read from Steam with Fluenty active) and use the menu rows'
+   hover (Fluenty's --background-col, white text). Done is Steam's primary
+   button in the system accent color. */
 .ap-toolbar { pointer-events: auto; z-index: 10000; display: flex; align-items: center; gap: 8px; }
 .ap-toolbar .ap-btn.DialogButton {
-  width: auto !important; min-width: 88px !important; height: 32px !important; margin: 0 !important; padding: 0 16px !important;
+  width: auto !important; min-width: 88px !important; height: 32px !important; margin: 0 !important; padding: 0 18px !important;
   line-height: 30px !important; font-size: 14px !important; font-weight: normal !important; text-transform: none !important; letter-spacing: 0 !important;
-  background: var(--accent-secondary, rgb(55, 55, 55)) !important; color: var(--fill-color-text-primary, #fff) !important;
-  border: 0.5px solid var(--border-color-secondary, rgba(255, 255, 255, 0.06)) !important; border-top: 0.5px solid rgb(63, 63, 63) !important;
-  border-radius: var(--border-4px, 4px) !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important; box-sizing: border-box !important;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Motiva Sans", sans-serif !important;
+  background: rgb(18, 18, 18) !important; color: rgb(200, 200, 200) !important;
+  border: 0.5px solid rgba(12, 12, 12, 0.66) !important; border-radius: 6px !important;
+  backdrop-filter: blur(22px); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important; box-sizing: border-box !important;
+  transition: background 80ms ease, color 80ms ease;
 }
-.ap-toolbar .ap-btn.DialogButton:not(.Primary):hover, .ap-toolbar .ap-btn.DialogButton:not(.Primary).gpfocus { background: rgb(60, 60, 60) !important; }
-.ap-toolbar .ap-btn.DialogButton.Primary { background: var(--SystemAccentColorLight2, #1a9fff) !important; border: 1px solid var(--SystemAccentColorLight1, #0078d4) !important; }
+.ap-toolbar .ap-btn.DialogButton:not(.Primary):hover, .ap-toolbar .ap-btn.DialogButton:not(.Primary).gpfocus {
+  background: var(--background-col, rgb(33, 33, 33)) !important; color: #fff !important;
+}
+.ap-toolbar .ap-btn.DialogButton.Primary {
+  background: var(--SystemAccentColorLight2, #1a9fff) !important; border: 1px solid var(--SystemAccentColorLight1, #0078d4) !important; color: #fff !important;
+}
 .ap-toolbar .ap-btn.DialogButton.Primary:hover, .ap-toolbar .ap-btn.DialogButton.Primary.gpfocus { filter: brightness(1.1); }
 .ap-toolbar.ap-bigpicture .ap-btn.DialogButton { min-width: 120px !important; height: 44px !important; line-height: 42px !important; font-size: 18px !important; }
 `;
