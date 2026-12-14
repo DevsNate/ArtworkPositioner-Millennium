@@ -78,6 +78,7 @@ export function HeroEditor({ store, capsuleElement, draft, bigPicture }: Props) 
       <Toolbar
         position={store.getConfig().done_button_position}
         bigPicture={bigPicture}
+        header={capsuleElement}
         onDone={() => store.commitEdit()}
         onCancel={() => store.cancelEdit()}
         onReset={() => store.resetEdit()}

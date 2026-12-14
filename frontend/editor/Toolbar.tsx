@@ -1,12 +1,16 @@
-// Reset / Cancel / Done, nothing else, in the corner the user chose
-// (bottom right by default). Shared by both editors.
-import type { CSSProperties } from 'react';
+// Reset / Cancel / Done, three of Steam's own buttons (Done as its primary
+// button), in the corner the user chose (bottom right by default). Shared by
+// both editors.
+import { useLayoutEffect, useState, type CSSProperties } from 'react';
 import { DialogButton, Focusable } from 'millennium';
 import type { DoneButtonPosition } from '../core/store';
+import { headerClasses } from '../steam/classes';
 
 export type ToolbarProps = {
   position: DoneButtonPosition;
   bigPicture: boolean;
+  /** The game header the editor sits in; bottom corners follow the hero's visible bottom edge. */
+  header?: HTMLElement | null;
   onDone(): void;
   onCancel(): void;
   onReset(): void;
@@ -17,7 +21,20 @@ export type ToolbarProps = {
 
 const DIRECTIONS: Record<number, 'up' | 'down' | 'left' | 'right'> = { 9: 'up', 10: 'down', 11: 'left', 12: 'right' };
 
-export function toolbarStyle(position: DoneButtonPosition, bigPicture: boolean): CSSProperties {
+/**
+ * How far the hero image runs past the bottom of the header box (themes such
+ * as Fluenty make it taller than the header), so bottom corners sit against
+ * the hero's visible edge instead of floating above it.
+ */
+export function heroOverhang(header: HTMLElement | null | undefined): number {
+  const classes = headerClasses();
+  const hero = header && classes ? header.querySelector<HTMLElement>(`.${classes.ImgContainer}`) : null;
+  if (!header || !hero) return 0;
+  const extra = hero.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
+  return Number.isFinite(extra) ? Math.max(0, Math.min(400, Math.round(extra))) : 0;
+}
+
+export function toolbarStyle(position: DoneButtonPosition, bigPicture: boolean, overhang = 0): CSSProperties {
   const gapX = bigPicture ? 32 : 20;
   const gapTop = bigPicture ? 64 : 20;
   const gapBottom = bigPicture ? 32 : 20;
@@ -30,7 +47,7 @@ export function toolbarStyle(position: DoneButtonPosition, bigPicture: boolean):
     transforms.push('translateX(-50%)');
   }
   if (position.startsWith('top_')) style.top = gapTop;
-  else if (position.startsWith('bottom_')) style.bottom = gapBottom;
+  else if (position.startsWith('bottom_')) style.bottom = gapBottom - (bigPicture ? 0 : overhang);
   else {
     style.top = '50%';
     transforms.push('translateY(-50%)');
@@ -40,10 +57,24 @@ export function toolbarStyle(position: DoneButtonPosition, bigPicture: boolean):
 }
 
 export function Toolbar(props: ToolbarProps) {
+  const { header, bigPicture, position } = props;
+  const [overhang, setOverhang] = useState(0);
+  // Measured when the editor opens and when the window is resized; nothing polls.
+  useLayoutEffect(() => {
+    if (bigPicture || !header || !position.startsWith('bottom_')) {
+      setOverhang(0);
+      return;
+    }
+    const win = header.ownerDocument.defaultView;
+    const measure = () => setOverhang(heroOverhang(header));
+    measure();
+    win?.addEventListener('resize', measure);
+    return () => win?.removeEventListener('resize', measure);
+  }, [header, bigPicture, position]);
   return (
     <Focusable
       className={props.bigPicture ? 'ap-toolbar ap-bigpicture' : 'ap-toolbar'}
-      style={toolbarStyle(props.position, props.bigPicture)}
+      style={toolbarStyle(position, bigPicture, overhang)}
       flow-children="row"
       autoFocus={props.bigPicture}
       onOKButton={props.onDone}
@@ -66,7 +97,7 @@ export function Toolbar(props: ToolbarProps) {
     >
       <DialogButton className="ap-btn" onClick={props.onReset}>Reset</DialogButton>
       <DialogButton className="ap-btn" onClick={props.onCancel}>Cancel</DialogButton>
-      <DialogButton className="ap-btn ap-btn-primary" onClick={props.onDone}>Done</DialogButton>
+      <DialogButton className="ap-btn Primary" onClick={props.onDone}>Done</DialogButton>
     </Focusable>
   );
 }

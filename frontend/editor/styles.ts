@@ -41,30 +41,19 @@ img:is([style*="--ap-hero-position"], #ap-hero-position) { object-position: var(
 .ap-hero-surface { position: absolute; inset: 0; pointer-events: auto; cursor: grab; touch-action: none; z-index: 45; }
 .ap-hero-surface.ap-dragging { cursor: grabbing; }
 
-/* Reset / Cancel / Done: one compact panel in the look of the header's
-   right-click menu (dark, rounded, soft hover), with Done as a quiet filled
-   button rather than a bright accent block. The selectors outrank Steam's
-   and themes' .DialogButton rules. */
-.ap-toolbar {
-  pointer-events: auto; z-index: 10000; display: flex; align-items: center; gap: 2px; padding: 4px;
-  border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(30, 30, 30, 0.88); backdrop-filter: blur(20px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Motiva Sans", sans-serif;
-}
+/* Reset / Cancel / Done: three separate Steam buttons in Fluenty's own
+   button colors (its variables; its values are the fallbacks without it).
+   Done is Steam's primary button, in the system accent color. */
+.ap-toolbar { pointer-events: auto; z-index: 10000; display: flex; align-items: center; gap: 8px; }
 .ap-toolbar .ap-btn.DialogButton {
-  width: auto !important; min-width: 0 !important; height: 32px !important; margin: 0 !important; padding: 0 14px !important;
-  border: none !important; border-radius: 5px !important; box-shadow: none !important; outline: none !important;
-  background: transparent !important; color: rgba(255, 255, 255, 0.78) !important;
-  font: inherit !important; font-size: 14px !important; font-weight: 400 !important; line-height: 32px !important;
-  letter-spacing: 0 !important; text-transform: none !important;
-  transition: background 80ms ease, color 80ms ease;
+  width: auto !important; min-width: 88px !important; height: 32px !important; margin: 0 !important; padding: 0 16px !important;
+  line-height: 30px !important; font-size: 14px !important; font-weight: normal !important; text-transform: none !important; letter-spacing: 0 !important;
+  background: var(--accent-secondary, rgb(55, 55, 55)) !important; color: var(--fill-color-text-primary, #fff) !important;
+  border: 0.5px solid var(--border-color-secondary, rgba(255, 255, 255, 0.06)) !important; border-top: 0.5px solid rgb(63, 63, 63) !important;
+  border-radius: var(--border-4px, 4px) !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important; box-sizing: border-box !important;
 }
-.ap-toolbar .ap-btn.DialogButton:hover, .ap-toolbar .ap-btn.DialogButton.gpfocus { background: rgba(255, 255, 255, 0.06) !important; color: #fff !important; }
-.ap-toolbar .ap-btn.DialogButton:active { background: rgba(255, 255, 255, 0.03) !important; }
-.ap-toolbar .ap-btn.ap-btn-primary.DialogButton { background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; font-weight: 600 !important; }
-.ap-toolbar .ap-btn.ap-btn-primary.DialogButton:hover, .ap-toolbar .ap-btn.ap-btn-primary.DialogButton.gpfocus { background: rgba(255, 255, 255, 0.15) !important; }
-.ap-toolbar .ap-btn.ap-btn-primary.DialogButton:active { background: rgba(255, 255, 255, 0.08) !important; }
-.ap-toolbar.ap-bigpicture { gap: 4px; padding: 6px; border-radius: 10px; }
-.ap-toolbar.ap-bigpicture .ap-btn.DialogButton { height: 40px !important; line-height: 40px !important; padding: 0 20px !important; font-size: 17px !important; border-radius: 6px !important; }
+.ap-toolbar .ap-btn.DialogButton:not(.Primary):hover, .ap-toolbar .ap-btn.DialogButton:not(.Primary).gpfocus { background: rgb(60, 60, 60) !important; }
+.ap-toolbar .ap-btn.DialogButton.Primary { background: var(--SystemAccentColorLight2, #1a9fff) !important; border: 1px solid var(--SystemAccentColorLight1, #0078d4) !important; }
+.ap-toolbar .ap-btn.DialogButton.Primary:hover, .ap-toolbar .ap-btn.DialogButton.Primary.gpfocus { filter: brightness(1.1); }
+.ap-toolbar.ap-bigpicture .ap-btn.DialogButton { min-width: 120px !important; height: 44px !important; line-height: 42px !important; font-size: 18px !important; }
 `;
