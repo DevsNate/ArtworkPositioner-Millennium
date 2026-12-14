@@ -79,18 +79,22 @@ const page = (appid, state = {}) => {
   return { props: { overview: { appid } }, context: {}, state, OnResetLogoPosition() { resets.push(this); }, resets };
 };
 const heroItems = hooks.heroMenuItems(page(400));
-assert.deepEqual(plain(heroItems.map((item) => item.props.children[0])), ['Adjust Hero Position...', 'Move/Resize Logo']);
+assert.deepEqual(plain(heroItems.map((item) => item.props.children[0])), ['Adjust Hero Position...'], "the logo goes through Steam's own row");
 heroItems[0].props.onSelected();
 assert.equal(store.getEditor().kind, 'hero');
 store.cancelEdit();
-assert.equal(hooks.hidesNativeLogoEdit(page(400)), true, "Steam's Adjust Logo Position gives way to ours");
+const openLogo = hooks.editLogo(page(400));
+assert.equal(typeof openLogo, 'function', "Steam's Adjust Logo Position opens ours");
+openLogo();
+assert.deepEqual(plain([store.getEditor().kind, store.getEditor().appid, store.getEditor().mode]), ['logo', 400, 'desktop']);
+store.cancelEdit();
 assert.equal(hooks.heroMenuItems(page(500)), null);
-assert.equal(hooks.hidesNativeLogoEdit(page(500)), false, 'no header for it: Steam keeps its own');
+assert.equal(hooks.editLogo(page(500)), undefined, 'no header for it: Steam keeps its own');
 assert.equal(hooks.heroMenuItems(undefined), null, 'a broken page never throws');
-assert.equal(hooks.hidesNativeLogoEdit(undefined), false);
+assert.equal(hooks.editLogo(undefined), undefined);
 store.setConfig({ context_menu: false });
 assert.equal(hooks.heroMenuItems(page(400)), null, 'setting off');
-assert.equal(hooks.hidesNativeLogoEdit(page(400)), false, 'setting off: Steam keeps its own');
+assert.equal(hooks.editLogo(page(400)), undefined, 'setting off: Steam keeps its own');
 store.setConfig({ context_menu: true });
 
 // Reset Logo Position: shown for the plugin's position; clears it and Steam's.

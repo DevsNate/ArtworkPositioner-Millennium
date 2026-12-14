@@ -111,15 +111,21 @@ export function createHooks(store: Store, deps: HookDeps) {
   const pageAppId = (page: GamePage) => normalizeAppId(page?.props?.overview?.appid);
   const pageMode = (page: GamePage): Mode => modeFromGamepad(!!page?.context?.IN_GAMEPADUI);
 
-  /** The editors, at the end of the header menu. */
+  /** "Adjust Hero Position...", at the end of the header menu. */
   const heroMenuItems = safe('heroMenu', () => null, (page: GamePage) => {
     const appid = pageAppId(page);
     const header = menuHeader(appid, null);
-    return header && appid ? menuItems(appid, header.mode) : null;
+    return header && appid ? menuItems(appid, header.mode).slice(0, 1) : null;
   });
 
-  /** Steam's "Adjust Logo Position" gives way to "Move/Resize Logo" whenever that is offered. */
-  const hidesNativeLogoEdit = safe('heroMenu', () => false, (page: GamePage) => !!menuHeader(pageAppId(page), null));
+  /** Steam's own "Adjust Logo Position" row opens the plugin's logo editor whenever that is offered. */
+  const editLogo = safe('heroMenu', () => undefined, (page: GamePage) => {
+    const appid = pageAppId(page);
+    const header = menuHeader(appid, null);
+    if (!header || !appid) return undefined;
+    const mode = header.mode;
+    return () => { store.beginEdit('logo', appid, mode); };
+  });
 
   /** "Reset Logo Position" also shows for a position the plugin saved. */
   const hasLogoPosition = safe('heroMenu', () => false, (page: GamePage) => {
@@ -142,7 +148,7 @@ export function createHooks(store: Store, deps: HookDeps) {
 
   return {
     logoBox, applyLogoBox, heroStyle, applyHeroStyle, capsuleOverlay, libraryMenuItems,
-    heroMenuItems, hidesNativeLogoEdit, hasLogoPosition, resetLogo,
+    heroMenuItems, editLogo, hasLogoPosition, resetLogo,
   };
 }
 

@@ -28,8 +28,9 @@ assert.equal(guard({ PLUGIN_LIST: { 'artwork-and-logo-positioner': { applyLogoBo
 const style = new Function('window', `return ${SELF}?.applyHeroStyle?.({objectPosition:'x'});`);
 assert.equal(style({}), undefined);
 // Header menu: without the plugin, Steam's items behave exactly as stock.
-const hidden = new Function('window', `return !${SELF}?.hidesNativeLogoEdit?.(this);`);
-assert.equal(hidden({}), true, 'native Adjust Logo Position stays without the plugin');
+const edit = new Function('window', 'stock', `return ${SELF}?.editLogo?.(this)??stock;`);
+assert.equal(edit({}, 'stock'), 'stock', "Steam's Adjust Logo Position works without the plugin");
+assert.equal(edit({ PLUGIN_LIST: { 'artwork-and-logo-positioner': { editLogo: () => undefined } } }, 'stock'), 'stock');
 const reset = new Function('window', 'stock', `return ${SELF}?.resetLogo?.(this)??stock;`);
 assert.equal(reset({}, 'stock'), 'stock');
 assert.equal(reset({ PLUGIN_LIST: { 'artwork-and-logo-positioner': { resetLogo: () => undefined } } }, 'stock'), 'stock');
@@ -77,7 +78,7 @@ for (const name of bundles) {
   assert.ok(code.includes(`style:${SELF}?.applyHeroStyle?.(this.props.apStyle),className:`), `${name}: hero style`);
   assert.match(code, /&&this\.BuildManageSubmenu\(([\w$]+),[\w$]+,[\w$]+\),![\w$.]+\.BKioskModeLocked\(\)&&\(window\.PLUGIN_LIST&&window\.PLUGIN_LIST\['artwork-and-logo-positioner'\]\)\?\.libraryMenuItems\?\.\(\1,this\),/, `${name}: menu items`);
 
-  assert.ok(code.includes(`&&!this.state.bEditMode&&!${SELF}?.hidesNativeLogoEdit?.(this)&&`), `${name}: native logo edit gives way`);
+  assert.ok(code.includes(`&&!this.state.bEditMode&&(0,`) && code.includes(`onSelected:${SELF}?.editLogo?.(this)??this.OnToggleEditMode,`), `${name}: Adjust Logo Position opens ours`);
   assert.ok(code.includes(`&&(${SELF}?.hasLogoPosition?.(this)||this.state.customLogoPosition&&(this.state.logoPosition||this.props.overview.BIsModOrShortcut()))&&`), `${name}: reset shows for plugin positions`);
   assert.ok(code.includes(`onSelected:${SELF}?.resetLogo?.(this)??this.OnResetLogoPosition,`), `${name}: reset clears both`);
   assert.ok(/["`]#CustomArt_ResetLogoPosition["`]\)\}\),/.test(code) &&code.includes(`,${SELF}?.heroMenuItems?.(this)]`), `${name}: header menu items`);

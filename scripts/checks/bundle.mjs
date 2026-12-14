@@ -13,7 +13,7 @@ const backend = inspect('backend:backend/main.lua');
 const frontend = inspect('frontend:bundle.js');
 assert.ok(backend.includes('local patches = {'), 'backend with serve patches');
 assert.ok(backend.includes('artwork-positioner'), 'v1.1 data folder');
-for (const name of ['logoBox', 'applyLogoBox', 'heroStyle', 'applyHeroStyle', 'capsuleOverlay', 'libraryMenuItems', 'heroMenuItems', 'hidesNativeLogoEdit', 'hasLogoPosition', 'resetLogo']) {
+for (const name of ['logoBox', 'applyLogoBox', 'heroStyle', 'applyHeroStyle', 'capsuleOverlay', 'libraryMenuItems', 'heroMenuItems', 'editLogo', 'hasLogoPosition', 'resetLogo']) {
   assert.ok(frontend.includes(name), `frontend exports ${name}`);
 }
 assert.ok(!/MutationObserver|setInterval/.test(frontend), 'no observers or polling in the bundle');

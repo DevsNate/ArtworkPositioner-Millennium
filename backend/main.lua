@@ -260,15 +260,16 @@ local patches = {
             },
         },
     },
-    -- Header right-click menu: the editors at the end; Steam's "Adjust Logo
-    -- Position" gives way to them, and "Reset Logo Position" covers both.
+    -- Header right-click menu: Steam's "Adjust Logo Position" opens the
+    -- plugin's logo editor, "Reset Logo Position" covers both, and
+    -- "Adjust Hero Position..." goes at the end.
     {
         file = BUNDLE,
         find = [=[ShowContextMenu\([\w$]+\)\{[\s\S]{0,1600}?["`]#CustomArt_ResetLogoPosition["`]\)\}\)\]]=],
         transforms = {
             {
-                match = [[&&!this\.state\.bEditMode&&]],
-                replace = [[&&!this.state.bEditMode&&!]] .. SELF .. [[?.hidesNativeLogoEdit?.(this)&&]],
+                match = [[onSelected:this\.OnToggleEditMode,]],
+                replace = [[onSelected:]] .. SELF .. [[?.editLogo?.(this)??this.OnToggleEditMode,]],
             },
             {
                 match = [[([\w$]+)&&this\.state\.customLogoPosition&&\(this\.state\.logoPosition\|\|this\.props\.overview\.BIsModOrShortcut\(\)\)&&]],

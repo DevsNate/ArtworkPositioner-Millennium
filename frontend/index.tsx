@@ -24,7 +24,7 @@ export const applyHeroStyle = hooks.applyHeroStyle;
 export const capsuleOverlay = hooks.capsuleOverlay;
 export const libraryMenuItems = hooks.libraryMenuItems;
 export const heroMenuItems = hooks.heroMenuItems;
-export const hidesNativeLogoEdit = hooks.hidesNativeLogoEdit;
+export const editLogo = hooks.editLogo;
 export const hasLogoPosition = hooks.hasLogoPosition;
 export const resetLogo = hooks.resetLogo;
 

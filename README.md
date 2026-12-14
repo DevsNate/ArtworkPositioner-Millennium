@@ -9,7 +9,7 @@ Version 2.0 hooks into Steam's own game-page code instead of watching the page: 
 - **Move/Resize Logo**: drag the logo, or drag an edge or corner to resize it. The editor uses Steam's own resize grid, with just **Reset**, **Cancel** and **Done** in the corner.
 - **Adjust Hero Position...**: drag the banner to pan the hero crop (−600 to 600 px per axis).
 - Separate Desktop and Big Picture records for every game.
-- Both editors are in the game's cog menu and in the right-click menu on the header artwork, only on that game's own page.
+- Both editors are in the game's cog menu, only on that game's own page. In the right-click menu on the header artwork, Steam's own **Adjust Logo Position** opens the logo editor and **Adjust Hero Position...** is added at the end.
 - **Reset Logo Position** in the header menu clears the plugin's position (and Steam's own, if it has one).
 - Controller support in Big Picture: A = Done, B = Cancel, Y = Reset, X switches between move and resize, and the D-pad nudges.
 - Settings: Done-button corner, menu items on/off, logo import/export, game-page header size (Desktop), and a hook status list.
