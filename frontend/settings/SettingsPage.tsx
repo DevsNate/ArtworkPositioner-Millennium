@@ -98,7 +98,7 @@ export function createSettingsPage(store: Store) {
         {axis('y', 'Vertical offset')}
         <Focusable className="ap-actions" flow-children="row">
           <DialogButton onClick={() => store.beginEdit('hero', appid, mode)}>Adjust Hero on Page</DialogButton>
-          <DialogButton onClick={() => store.beginEdit('logo', appid, mode)}>Move/Resize Logo</DialogButton>
+          <DialogButton onClick={() => store.beginEdit('logo', appid, mode)}>Adjust Logo Position</DialogButton>
         </Focusable>
       </div>
     );
@@ -170,7 +170,7 @@ export function createSettingsPage(store: Store) {
         </PanelSection>
 
         <PanelSection title="LOGO PREFERENCES">
-          <ConfigToggle name="context_menu" label="Context menu shortcut" description="Add Adjust Hero Position and Move/Resize Logo to a game's menu while its page is open." />
+          <ConfigToggle name="context_menu" label="Context menu shortcut" description="Add Adjust Logo Position and Adjust Hero Position to a game's menu while its page is open." />
           <ConfigToggle name="show_button" label="Page shortcut" description="Show a Move Logo button on the game page header (Desktop, on hover)." />
           <DropdownItem
             label="Done button position"

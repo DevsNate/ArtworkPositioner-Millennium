@@ -66,8 +66,8 @@ assert.equal(hooks.capsuleOverlay(undefined), null);
 // Menu: only for the game whose page is open, and only one game.
 const items = hooks.libraryMenuItems([{ appid: 400 }], {});
 assert.equal(items.length, 2);
-assert.deepEqual(plain(items.map((item) => item.props.children[0])), ['Adjust Hero Position', 'Move/Resize Logo']);
-items[1].props.onSelected();
+assert.deepEqual(plain(items.map((item) => item.props.children[0])), ['Adjust Logo Position', 'Adjust Hero Position']);
+items[0].props.onSelected();
 assert.equal(store.getEditor().kind, 'logo');
 store.cancelEdit();
 assert.equal(hooks.libraryMenuItems([{ appid: 500 }], {}), null, 'other games get nothing');

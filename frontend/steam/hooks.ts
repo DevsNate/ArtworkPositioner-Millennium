@@ -93,10 +93,10 @@ export function createHooks(store: Store, deps: HookDeps) {
 
   const menuItems = (appid: number, mode: Mode) => {
     const { MenuItem } = deps;
-    return [
-      createElement(MenuItem, { key: 'artwork-positioner-hero', onSelected: () => store.beginEdit('hero', appid, mode) }, 'Adjust Hero Position'),
-      createElement(MenuItem, { key: 'artwork-positioner-logo', onSelected: () => store.beginEdit('logo', appid, mode) }, 'Move/Resize Logo'),
-    ];
+    return {
+      logo: createElement(MenuItem, { key: 'artwork-positioner-logo', onSelected: () => store.beginEdit('logo', appid, mode) }, 'Adjust Logo Position'),
+      hero: createElement(MenuItem, { key: 'artwork-positioner-hero', onSelected: () => store.beginEdit('hero', appid, mode) }, 'Adjust Hero Position'),
+    };
   };
 
   /** The editors after Manage, only for a game whose page is open. */
@@ -104,7 +104,9 @@ export function createHooks(store: Store, deps: HookDeps) {
     if (!Array.isArray(apps) || apps.length !== 1) return null;
     const appid = normalizeAppId(apps[0]?.appid);
     const header = menuHeader(appid, menuWindow(menu));
-    return header && appid ? menuItems(appid, header.mode) : null;
+    if (!header || !appid) return null;
+    const { logo, hero } = menuItems(appid, header.mode);
+    return [logo, hero];
   });
 
   // The header's right-click menu (Set Custom Background, ...). Steam builds it
@@ -118,7 +120,7 @@ export function createHooks(store: Store, deps: HookDeps) {
     const header = menuHeader(appid, null);
     if (!header || !appid) return null;
     const mode = header.mode;
-    const items = menuItems(appid, mode).slice(0, 1);
+    const items = [menuItems(appid, mode).hero];
     const offset = store.getHeroOffset(appid, mode);
     if (offset.x !== 0 || offset.y !== 0) {
       items.push(createElement(deps.MenuItem, {

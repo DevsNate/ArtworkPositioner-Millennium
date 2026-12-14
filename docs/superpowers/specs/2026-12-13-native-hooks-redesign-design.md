@@ -155,8 +155,8 @@ Each hook is guarded so Steam renders stock without the plugin.
 4. **Editor mount.** In the top capsule's children, add `SELF?.capsuleOverlay?.(context)`. That
    returns the plugin's editor (or `null`), mounted inside Steam's header with the right
    coordinates and stacking.
-5. **Context menu.** After Manage, add `SELF?.libraryMenuItems?.(apps)`, returning "Adjust Hero
-   Position..." and "Move/Resize Logo". These are returned only when that game's page is open in
+5. **Context menu.** After Manage, add `SELF?.libraryMenuItems?.(apps)`, returning "Adjust Logo
+   Position" and "Adjust Hero Position", in that order. These are returned only when that game's page is open in
    that window (see Editors), and they respect the existing `context_menu` setting.
 6. **Window setup** (only if needed). Use a `CreatePopup` hook like SteamGridDB's to give a new
    window the plugin's static stylesheet (the editor and game-page preferences) before Steam
