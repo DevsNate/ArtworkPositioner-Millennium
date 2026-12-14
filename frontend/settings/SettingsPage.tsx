@@ -170,7 +170,7 @@ export function createSettingsPage(store: Store) {
         </PanelSection>
 
         <PanelSection title="LOGO PREFERENCES">
-          <ConfigToggle name="context_menu" label="Context menu shortcut" description="Add Adjust Hero Position... and Move/Resize Logo to a game's menu while its page is open." />
+          <ConfigToggle name="context_menu" label="Context menu shortcut" description="Add Adjust Hero Position and Move/Resize Logo to a game's menu while its page is open." />
           <ConfigToggle name="show_button" label="Page shortcut" description="Show a Move Logo button on the game page header (Desktop, on hover)." />
           <DropdownItem
             label="Done button position"

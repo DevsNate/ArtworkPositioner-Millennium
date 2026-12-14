@@ -2,6 +2,11 @@
 // stylesheet, nothing injected into Steam's windows). The logo editor uses
 // Steam's own resize grid; these rules only cover what Steam has no class for.
 export const editorStyles = `
+/* The hero's saved crop wins over a theme that pins object-position with
+   !important. The :is() id argument never matches; it only raises the rule
+   above class-based theme selectors. */
+img:is([style*="--ap-hero-position"], #ap-hero-position) { object-position: var(--ap-hero-position) !important; }
+
 .ap-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
 .ap-overlay * { box-sizing: border-box; }
 
@@ -36,6 +41,28 @@ export const editorStyles = `
 .ap-hero-surface { position: absolute; inset: 0; pointer-events: auto; cursor: grab; touch-action: none; z-index: 45; }
 .ap-hero-surface.ap-dragging { cursor: grabbing; }
 
-.ap-toolbar { pointer-events: auto; z-index: 10000; display: flex; align-items: center; gap: 8px; }
-.ap-toolbar .DialogButton { width: auto !important; min-width: 0 !important; padding: 0 20px !important; margin: 0 !important; }
+/* Reset / Cancel / Done: one small floating panel styled like a Windows 11
+   context menu (the Fluenty look), with Done in the system accent color.
+   The selectors outrank Steam's and themes' .DialogButton rules. */
+.ap-toolbar {
+  pointer-events: auto; z-index: 10000; display: flex; align-items: center; gap: 4px; padding: 4px;
+  border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(28, 28, 28, 0.92); backdrop-filter: blur(24px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Motiva Sans", sans-serif;
+}
+.ap-toolbar .ap-btn.DialogButton {
+  width: auto !important; min-width: 72px !important; height: 32px !important; margin: 0 !important; padding: 0 16px !important;
+  border: none !important; border-radius: 4px !important; box-shadow: none !important;
+  background: transparent !important; color: rgba(255, 255, 255, 0.86) !important;
+  font: inherit !important; font-size: 14px !important; line-height: 32px !important; letter-spacing: 0 !important; text-transform: none !important;
+  transition: background 80ms ease, color 80ms ease;
+}
+.ap-toolbar .ap-btn.DialogButton:hover, .ap-toolbar .ap-btn.DialogButton.gpfocus { background: rgba(255, 255, 255, 0.07) !important; color: #fff !important; }
+.ap-toolbar .ap-btn.DialogButton:active { background: rgba(255, 255, 255, 0.04) !important; color: rgba(255, 255, 255, 0.7) !important; }
+.ap-toolbar .ap-btn.ap-btn-primary.DialogButton { background: var(--SystemAccentColorLight2, #60cdff) !important; color: #000 !important; font-weight: 600 !important; }
+.ap-toolbar .ap-btn.ap-btn-primary.DialogButton:hover, .ap-toolbar .ap-btn.ap-btn-primary.DialogButton.gpfocus { background: var(--SystemAccentColorLight3, #8be0ff) !important; color: #000 !important; }
+.ap-toolbar .ap-btn.ap-btn-primary.DialogButton:active { background: var(--SystemAccentColorLight1, #4cc2ff) !important; color: rgba(0, 0, 0, 0.75) !important; }
+.ap-toolbar.ap-bigpicture { gap: 6px; padding: 6px; border-radius: 10px; }
+.ap-toolbar.ap-bigpicture .ap-btn.DialogButton { min-width: 96px !important; height: 44px !important; line-height: 44px !important; font-size: 18px !important; border-radius: 6px !important; }
 `;

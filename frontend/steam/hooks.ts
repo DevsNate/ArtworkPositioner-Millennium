@@ -74,10 +74,11 @@ export function createHooks(store: Store, deps: HookDeps) {
     const editor = store.getEditor();
     const offset = editor?.kind === 'hero' && editor.appid === id && editor.mode === mode ? editor.draft : store.getHeroOffset(id, mode);
     const objectPosition = heroObjectPosition(offset);
-    return objectPosition ? { objectPosition } : undefined;
+    // The custom property lets the overlay's stylesheet beat a theme's !important.
+    return objectPosition ? { objectPosition, '--ap-hero-position': objectPosition } : undefined;
   });
 
-  const applyHeroStyle = safe('applyHeroStyle', () => undefined, (style: { objectPosition: string } | undefined) => style);
+  const applyHeroStyle = safe('applyHeroStyle', () => undefined, (style: { objectPosition: string; '--ap-hero-position': string } | undefined) => style);
 
   const capsuleOverlay = safe('overlay', () => null, (capsule: Capsule) => {
     if (!capsule?.props || store.standingDown()) return null;
@@ -93,7 +94,7 @@ export function createHooks(store: Store, deps: HookDeps) {
   const menuItems = (appid: number, mode: Mode) => {
     const { MenuItem } = deps;
     return [
-      createElement(MenuItem, { key: 'artwork-positioner-hero', onSelected: () => store.beginEdit('hero', appid, mode) }, 'Adjust Hero Position...'),
+      createElement(MenuItem, { key: 'artwork-positioner-hero', onSelected: () => store.beginEdit('hero', appid, mode) }, 'Adjust Hero Position'),
       createElement(MenuItem, { key: 'artwork-positioner-logo', onSelected: () => store.beginEdit('logo', appid, mode) }, 'Move/Resize Logo'),
     ];
   };
@@ -111,11 +112,25 @@ export function createHooks(store: Store, deps: HookDeps) {
   const pageAppId = (page: GamePage) => normalizeAppId(page?.props?.overview?.appid);
   const pageMode = (page: GamePage): Mode => modeFromGamepad(!!page?.context?.IN_GAMEPADUI);
 
-  /** "Adjust Hero Position...", at the end of the header menu. */
+  /** "Adjust Hero Position", and "Reset Hero Position" when it has been moved, at the end of the header menu. */
   const heroMenuItems = safe('heroMenu', () => null, (page: GamePage) => {
     const appid = pageAppId(page);
     const header = menuHeader(appid, null);
-    return header && appid ? menuItems(appid, header.mode).slice(0, 1) : null;
+    if (!header || !appid) return null;
+    const mode = header.mode;
+    const items = menuItems(appid, mode).slice(0, 1);
+    const offset = store.getHeroOffset(appid, mode);
+    if (offset.x !== 0 || offset.y !== 0) {
+      items.push(createElement(deps.MenuItem, {
+        key: 'artwork-positioner-hero-reset',
+        onSelected: () => {
+          const editor = store.getEditor();
+          if (editor?.kind === 'hero' && editor.appid === appid && editor.mode === mode) store.cancelEdit();
+          store.setHeroOffset(appid, mode, { x: 0, y: 0 });
+        },
+      }, 'Reset Hero Position'));
+    }
+    return items;
   });
 
   /** Steam's own "Adjust Logo Position" row opens the plugin's logo editor whenever that is offered. */

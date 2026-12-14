@@ -38,15 +38,19 @@ assert.equal(hooks.applyLogoBox({ unit: 'percent', get x() { throw new Error('bo
 assert.ok(store.hookSeen('mode') && store.hookSeen('logoBox') && store.hookSeen('applyLogoBox'));
 
 // Hero
-assert.deepEqual(plain(hooks.heroStyle(400, false)), { objectPosition: 'calc(50% + 10px) calc(50% + 0px)' });
+assert.deepEqual(plain(hooks.heroStyle(400, false)), { objectPosition: 'calc(50% + 10px) calc(50% + 0px)', '--ap-hero-position': 'calc(50% + 10px) calc(50% + 0px)' });
 assert.equal(hooks.heroStyle(400, true), undefined, 'centered: no style at all');
 assert.equal(hooks.applyHeroStyle(undefined), undefined);
+// A theme that pins the hero with object-position !important (Fluenty+ does)
+// must lose to the saved crop: the overlay's rule applies the custom property.
+const { editorStyles } = loadTs('frontend/editor/styles.ts');
+assert.match(editorStyles, /img:is\(\[style\*="--ap-hero-position"\], #[\w-]+\) \{ object-position: var\(--ap-hero-position\) !important; \}/);
 
 // Live drafts while editing
 const token = store.registerHeader({ appid: 400, mode: 'desktop', window: null });
 store.beginEdit('hero', 400, 'desktop');
 store.updateDraft({ x: -20, y: 30 });
-assert.deepEqual(plain(hooks.heroStyle(400, false)), { objectPosition: 'calc(50% - 20px) calc(50% + 30px)' });
+assert.deepEqual(plain(hooks.heroStyle(400, false)), { objectPosition: 'calc(50% - 20px) calc(50% + 30px)', '--ap-hero-position': 'calc(50% - 20px) calc(50% + 30px)' });
 store.cancelEdit();
 store.beginEdit('logo', 400, 'desktop');
 assert.equal(hooks.logoBox(400, false, false).x, 5, 'no draft yet: saved value');
@@ -62,7 +66,7 @@ assert.equal(hooks.capsuleOverlay(undefined), null);
 // Menu: only for the game whose page is open, and only one game.
 const items = hooks.libraryMenuItems([{ appid: 400 }], {});
 assert.equal(items.length, 2);
-assert.deepEqual(plain(items.map((item) => item.props.children[0])), ['Adjust Hero Position...', 'Move/Resize Logo']);
+assert.deepEqual(plain(items.map((item) => item.props.children[0])), ['Adjust Hero Position', 'Move/Resize Logo']);
 items[1].props.onSelected();
 assert.equal(store.getEditor().kind, 'logo');
 store.cancelEdit();
@@ -79,10 +83,20 @@ const page = (appid, state = {}) => {
   return { props: { overview: { appid } }, context: {}, state, OnResetLogoPosition() { resets.push(this); }, resets };
 };
 const heroItems = hooks.heroMenuItems(page(400));
-assert.deepEqual(plain(heroItems.map((item) => item.props.children[0])), ['Adjust Hero Position...'], "the logo goes through Steam's own row");
+assert.deepEqual(plain(heroItems.map((item) => item.props.children[0])), ['Adjust Hero Position', 'Reset Hero Position'], "the logo goes through Steam's own row");
 heroItems[0].props.onSelected();
 assert.equal(store.getEditor().kind, 'hero');
 store.cancelEdit();
+// Reset Hero Position: only once the hero has been moved; clears it and closes its editor.
+store.setHeroOffset(400, 'desktop', { x: 0, y: 25 });
+const movedItems = hooks.heroMenuItems(page(400));
+assert.deepEqual(plain(movedItems.map((item) => item.props.children[0])), ['Adjust Hero Position', 'Reset Hero Position']);
+store.beginEdit('hero', 400, 'desktop');
+movedItems[1].props.onSelected();
+assert.equal(store.getEditor(), null, 'its editor closes');
+assert.deepEqual(plain(store.getHeroOffset(400, 'desktop')), { x: 0, y: 0 });
+assert.equal(hooks.heroMenuItems(page(400)).length, 1, 'centered: no reset row');
+store.setHeroOffset(400, 'desktop', { x: 10, y: 0 });
 const openLogo = hooks.editLogo(page(400));
 assert.equal(typeof openLogo, 'function', "Steam's Adjust Logo Position opens ours");
 openLogo();

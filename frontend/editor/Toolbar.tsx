@@ -42,7 +42,7 @@ export function toolbarStyle(position: DoneButtonPosition, bigPicture: boolean):
 export function Toolbar(props: ToolbarProps) {
   return (
     <Focusable
-      className="ap-toolbar"
+      className={props.bigPicture ? 'ap-toolbar ap-bigpicture' : 'ap-toolbar'}
       style={toolbarStyle(props.position, props.bigPicture)}
       flow-children="row"
       autoFocus={props.bigPicture}
@@ -64,9 +64,9 @@ export function Toolbar(props: ToolbarProps) {
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <DialogButton onClick={props.onReset}>Reset</DialogButton>
-      <DialogButton onClick={props.onCancel}>Cancel</DialogButton>
-      <DialogButton onClick={props.onDone}>Done</DialogButton>
+      <DialogButton className="ap-btn" onClick={props.onReset}>Reset</DialogButton>
+      <DialogButton className="ap-btn" onClick={props.onCancel}>Cancel</DialogButton>
+      <DialogButton className="ap-btn ap-btn-primary" onClick={props.onDone}>Done</DialogButton>
     </Focusable>
   );
 }

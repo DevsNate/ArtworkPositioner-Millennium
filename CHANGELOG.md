@@ -12,7 +12,7 @@
 
 ### Added
 
-- In the header artwork's right-click menu, Steam's own **Adjust Logo Position** opens the plugin's logo editor, and **Adjust Hero Position...** is added at the end.
+- In the header artwork's right-click menu, Steam's own **Adjust Logo Position** opens the plugin's logo editor, and **Adjust Hero Position** (and **Reset Hero Position** once the hero has been moved) is added at the end.
 - **Reset Logo Position** also clears the plugin's position.
 - Done without changes no longer saves anything.
 - Moves keep part of the logo on screen.

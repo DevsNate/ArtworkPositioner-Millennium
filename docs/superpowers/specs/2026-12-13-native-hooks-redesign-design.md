@@ -271,7 +271,7 @@ history app-id detection, the desktop hero popout window and the Big Picture
 
 ## Revisions after live testing (2026-12-13)
 
-- **Header right-click menu** (Set Custom Background, ...): a sixth serve patch adds *Adjust Hero Position...* at the end, points Steam's own *Adjust Logo Position* at the plugin's logo editor whenever the plugin's items are offered (Steam's editor otherwise), and makes *Reset Logo Position* (shown for plugin positions too) clear both the plugin's and Steam's position.
+- **Header right-click menu** (Set Custom Background, ...): a sixth serve patch adds *Adjust Hero Position* at the end, points Steam's own *Adjust Logo Position* at the plugin's logo editor whenever the plugin's items are offered (Steam's editor otherwise), and makes *Reset Logo Position* (shown for plugin positions too) clear both the plugin's and Steam's position.
 - **Steam's native logo editor** (only reachable with the menu items off) no longer clears the plugin position on open; finishing it (Done) hands the logo back to Steam. Detected in the `logoBox` hook, which Steam calls on every capsule render.
 - **Editor UI**: the logo frame is Steam's own `BoxSizerGridBox` grid (class names found at runtime); no dimming, labels or hints. Both editors show only Reset / Cancel / Done in the configured corner. Drags listen on the page window, not pointer capture.
 - **Data safety**: Millennium's ffi delivers replies already parsed. The store accepts objects or JSON text, requires `ok: true` from `get_state` (retrying for ~10 s), and never writes when it couldn't load. Browser-storage migration runs once (`browserMigrated` in settings.json).
