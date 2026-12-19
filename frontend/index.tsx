@@ -35,7 +35,7 @@ const steamBackend: Backend = {
   setSettings: (json) => backend.set_settings(json),
 };
 
-/** v1.1 registers this global while it runs; 2.0 stays out of its way until it's gone. */
+/** Detects a running copy of the legacy v1.1 plugin. */
 const legacyRuntime = () => typeof (window as any).__ARTWORK_POSITIONER_WINDOW_HOOK__ === 'function';
 
 const browserStorage = () => {

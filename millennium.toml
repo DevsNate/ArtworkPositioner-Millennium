@@ -1,7 +1,7 @@
 [plugin]
 id = "artwork-and-logo-positioner"
 name = "Artwork & Logo Positioner"
-version = "2.0"
+version = "1.0"
 author = "DevsNate"
 description = "Move and resize game logos and pan hero artwork right on the game page, in Big Picture and on the Steam desktop."
 

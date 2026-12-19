@@ -150,7 +150,7 @@ export function createSettingsPage(store: Store) {
         <style>{settingsStyles}</style>
         {store.standingDown() && (
           <Notice tone="warn">
-            Artwork &amp; Logo Positioner 1.1 is still running, so 2.0 is staying out of its way. Disable the old version in
+            The rewrite is paused while the legacy Artwork &amp; Logo Positioner 1.1 is running. Disable the old version in
             Millennium (or delete <code>plugin.json</code> and <code>.millennium</code> from <code>millennium/plugins/artwork-positioner</code>), then restart Steam.
             Your saved positions are kept.
           </Notice>

@@ -278,7 +278,7 @@ export function createStore() {
       emit();
     },
 
-    /** True while v1.1 is still running alongside: 2.0 then leaves Steam alone. */
+    /** The rewrite stands down while the legacy v1.1 plugin is running. */
     standingDown: () => legacyRuntime(),
     hasLegacyCode: () => legacyCode,
 

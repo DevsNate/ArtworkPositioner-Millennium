@@ -2,7 +2,7 @@
 
 A [Millennium](https://steambrew.app/) plugin for moving and resizing game logos and panning hero artwork right on the Steam game page, in Desktop and Big Picture.
 
-Version 2.0 hooks into Steam's own game-page code instead of watching the page: there is no polling, no MutationObserver and no rewriting of Steam's styles. Steam itself draws the logo and hero at your saved positions, so they're right from the first frame and never flicker back.
+The rewrite hooks into Steam's own game-page code instead of watching the page: there is no polling, no MutationObserver and no rewriting of Steam's styles. Steam itself draws the logo and hero at your saved positions, so they're right from the first frame and never flicker back.
 
 ## Features
 
@@ -23,7 +23,7 @@ Shortcuts: **Esc** or a double-click saves and closes an editor.
 3. Put it in `Steam/millennium/plugins/`.
 4. Enable **Artwork & Logo Positioner** in Millennium and restart Steam.
 
-### Upgrading from 1.1
+### Migrating from the legacy 1.1 release
 
 Your saved positions carry over. They stay in `Steam/millennium/plugins/artwork-positioner/`:
 
@@ -31,7 +31,7 @@ Your saved positions carry over. They stay in `Steam/millennium/plugins/artwork-
 - `offsets.json`: hero offsets
 - `settings.json`: page settings
 
-Remove the 1.1 code from that folder (`plugin.json`, `.millennium`, `backend`, `frontend`) and keep the `.json` files. While 1.1 is still running, 2.0 stays out of its way and says so in its settings.
+Remove the 1.1 code from that folder (`plugin.json`, `.millennium`, `backend`, `frontend`) and keep the `.json` files. The rewrite waits for the legacy plugin to be disabled and shows a notice in its settings.
 
 Positions from luthor112's Logo Positioner, and 1.1's browser-storage data, are imported once.
 

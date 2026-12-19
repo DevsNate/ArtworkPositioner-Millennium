@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0 - 2026-12-13
+## 1.0 - 2026-12-18
 
 ### Changed
 
@@ -24,7 +24,7 @@
 - Browser-storage data from 1.1 is imported once, so removed positions don't come back.
 - Saved data is never overwritten when Steam's backend isn't ready at startup.
 
-## 1.1 - 2026-08-01
+## Legacy 1.1 - 2026-08-01
 
 ### Added
 
@@ -43,7 +43,7 @@
 - Logos can now be moved and resized down to the actual playbar boundary.
 - Fixed slider sizing, alignment, value placement, and collapsed tracks.
 
-## 1.0.0 - 2026-07-17
+## Legacy 1.0.0 - 2026-07-17
 
 Initial public release of Artwork Positioner.
 

@@ -1,6 +1,6 @@
-# Artwork & Logo Positioner v2.0
+# Artwork & Logo Positioner v1.0
 
-A rebuild that hooks into Steam's own game-page code instead of watching and rewriting the page. Steam now draws your logos and heroes at your saved positions directly. There's no polling, no flicker, and nothing for Steam's re-renders to undo.
+The first release of the rewritten plugin hooks into Steam's own game-page code. Steam now draws your logos and heroes at your saved positions directly. There's no polling, no flicker, and nothing for Steam's re-renders to undo.
 
 ## What's new
 
@@ -10,6 +10,6 @@ A rebuild that hooks into Steam's own game-page code instead of watching and rew
 - **Reset Logo Position** clears the plugin's position as well as Steam's.
 - Ships as one file: `artwork-and-logo-positioner.star`.
 
-## Upgrading
+## Migrating from the legacy 1.1 release
 
 Your positions and offsets carry over from `millennium/plugins/artwork-positioner`. Remove 1.1's code there (`plugin.json`, `.millennium`, `backend`, `frontend`) and keep the `.json` files.

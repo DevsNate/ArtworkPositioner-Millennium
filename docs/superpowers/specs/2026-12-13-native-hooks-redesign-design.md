@@ -1,4 +1,4 @@
-# Artwork & Logo Positioner 2.0: native hooks redesign
+# Artwork & Logo Positioner native hooks redesign
 
 Date: 2026-12-13
 Status: draft for approval
@@ -128,7 +128,7 @@ also gets the same on-page drag editor the logo has.
 - Remove `plugin.json`, the `@steambrew/ttc` build and the zip release.
 - The GitHub workflow builds the `.star` and attaches it to releases.
 - Plugin id: `artwork-and-logo-positioner`, the same name v1.1's `plugin.json` uses, so
-  Millennium treats 2.0 as the same plugin where it can (my call).
+  Millennium can identify both releases as the same plugin.
 - The data path stays hard-coded to v1.1's folder, `Steam/millennium/plugins/artwork-positioner/`.
   The id doesn't decide where data lives; the backend does.
 
@@ -231,7 +231,7 @@ The builder picks per setting. Neither route may use observers.
   - remaining luthor112 `localStorage` data and Hero Position's `offsets.json`, as v1.1 does
   - delete `generated/hero-position.css`
 - **v1.1 still installed and enabled** (detected by its runtime global,
-  `window.__ARTWORK_POSITIONER_WINDOW_HOOK__`, or by its code in the folder): 2.0 stands down.
+  `window.__ARTWORK_POSITIONER_WINDOW_HOOK__`, or by its code in the folder): the rewrite stands down.
   Its hooks return stock values, it adds no menu items, and the settings page explains how to
   disable or remove v1.1 (my call). This stops the two versions fighting over the same logo.
   Release notes say the same. The plugin does not delete the user's files.
