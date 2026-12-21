@@ -21,6 +21,10 @@ Shortcuts: **Esc** or a double-click saves and closes an editor.
 3. Put it in `Steam/millennium/plugins/`.
 4. Enable **Artwork & Logo Positioner** in Millennium and restart Steam.
 
+## Checking the hooks
+
+Open a game page, open the cog menu, then right-click the header artwork. The settings panel records which hooks ran during this session. Opening the menus is enough to check them. You can leave your saved positions unchanged.
+
 ## How it works
 
 The Lua backend registers serve-time patches for Steam's UI bundle (`sp.js`, or the `chunk~*.js` that holds the game page in newer builds). Steam's own render code then:

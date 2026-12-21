@@ -111,6 +111,7 @@ export function createSettingsPage(store: Store) {
       let status = 'Active';
       if (!seen) {
         if (name === 'menu') status = "Open a game's menu to check";
+        else if (name === 'heroMenu') status = 'Right-click the header artwork to check';
         else if (name === 'applyLogoBox' && !store.hookSeen('logoBox')) status = 'Open a game page to check';
         else if (!pageSeen) status = 'Open a game page to check';
         else if (name === 'applyLogoBox') status = 'Shows once a game with a logo is open';
