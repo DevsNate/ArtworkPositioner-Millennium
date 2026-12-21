@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.1 - Unreleased
+## 1.1 - 2026-12-21
+
+- The hook list now explains how to check the header menu before it has been opened.
 
 - Existing positions survive a failed file write or close.
 - A successful settings save no longer hides a failed hero or logo save. The warning clears when the affected file saves successfully.

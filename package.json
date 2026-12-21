@@ -1,7 +1,7 @@
 {
   "type": "module",
   "name": "artwork-and-logo-positioner",
-  "version": "1.0.1",
+  "version": "1.1",
   "description": "Move and resize game logos and pan hero artwork right on the Steam game page.",
   "author": "DevsNate",
   "license": "MIT",
