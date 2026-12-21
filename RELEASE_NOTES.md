@@ -1,13 +1,13 @@
-# Artwork & Logo Positioner v1.0.1
+## What's changed
 
-- The hook list now tells you how to check the header menu when you haven't opened it yet.
-- Existing positions survive a failed file write or close.
-- A successful settings save no longer hides a failed hero or logo save. The warning clears when the affected file saves successfully.
+- Previously saved positions are protected if the plugin can't finish saving a change.
+- Saving settings no longer clears a warning about an unsaved logo or hero position. The warning clears when that position saves successfully.
+- The hook status panel now prompts you to right-click the header artwork instead of reporting a broken menu before you've opened it.
 
-## Installation
+## Install or update
 
-1. Install [Millennium](https://steambrew.app/).
-2. Download `artwork-and-logo-positioner.star` below and place it in `Steam/millennium/plugins/`.
-3. Enable **Artwork & Logo Positioner** in Millennium and restart Steam.
+1. Install [Millennium](https://steambrew.app/) with Starlight support if you haven't already.
+2. Download `artwork-and-logo-positioner.star` from **Assets** and copy it to `Steam/millennium/plugins/`, replacing the previous file if prompted.
+3. Restart Steam and make sure **Artwork & Logo Positioner** is enabled in Millennium's plugin settings.
 
-Tested on Windows with Steam build 1797451042 and a local build of Millennium 3.8.0.
+Open a game's page and use the cog menu to adjust the logo or hero artwork.
