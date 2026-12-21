@@ -274,6 +274,18 @@ const fakeBackend = (state = {}) => {
   store.setHeroOffset(1, 'desktop', { x: 5 });
   await store.flush();
   assert.equal(store.lastSaveError(), 'write_offsets_failed');
+  store.setPagePrefs({ gamePageHeroWidth: 'full' });
+  await store.flush();
+  assert.equal(store.lastSaveError(), 'write_offsets_failed', 'saving settings cannot clear a hero failure');
+  let updates = 0;
+  const unsubscribe = store.subscribe(() => updates++);
+  backend.setHeroOffsets = async () => ({ ok: true });
+  store.setHeroOffset(1, 'desktop', { x: 8 });
+  const beforeSuccess = updates;
+  await store.flush();
+  assert.equal(store.lastSaveError(), null);
+  assert.ok(updates > beforeSuccess, 'settings is notified when the failed file is saved');
+  unsubscribe();
 }
 
 {

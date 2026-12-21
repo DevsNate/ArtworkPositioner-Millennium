@@ -35,9 +35,9 @@ local function write_file(path, body)
     fs.create_directories(fs.parent_path(path))
     local file = io.open(path, "wb")
     if not file then return false end
-    file:write(body)
-    file:close()
-    return true
+    local written = file:write(body)
+    local closed = file:close()
+    return not not (written and closed)
 end
 
 -- Writes through a temporary file so a failed write never leaves a half file.
@@ -46,7 +46,10 @@ local function write_file_safely(path, body)
     local previous = path .. ".previous"
 
     os.remove(temporary)
-    if not write_file(temporary, body) then return false end
+    if not write_file(temporary, body) then
+        os.remove(temporary)
+        return false
+    end
 
     os.remove(previous)
     if read_file(path) then

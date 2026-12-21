@@ -53,9 +53,9 @@ assert.ok(bundles.length > 0, 'an installed bundle holds the game page code');
 
 // SteamGridDB patches the same menu line; both plugins must land in either order.
 const sgdbMenu = {
-  find: String.raw`![\w$]+\.[\w$]+\.BKioskModeLocked\(\)&&this\.BuildManageSubmenu\([\w$]+,[\w$]+,[\w$]+\),`,
-  transforms: [[String.raw`(![\w$]+\.[\w$]+\.BKioskModeLocked\(\))&&this\.BuildManageSubmenu\(([\w$]+),([\w$]+),([\w$]+)\),`,
-    String.raw`\1&&this.BuildManageSubmenu(\2,\3,\4),\1&&(window.PLUGIN_LIST&&#{{self}})?.libraryMenuItem?.(\2),`]],
+  find: String.raw`![\w$]+(?:\.[\w$]+)*\.BKioskModeLocked\(\)&&[^,;]*?this\.BuildManageSubmenu\([\w$]+,[\w$]+,[\w$]+\)(?:,[\w$]+\))?,`,
+  transforms: [[String.raw`(![\w$]+(?:\.[\w$]+)*\.BKioskModeLocked\(\))&&([^,;]*?this\.BuildManageSubmenu\(([\w$]+),[\w$]+,[\w$]+\)(?:,[\w$]+\))?),`,
+    String.raw`\1&&\2,\1&&(window.PLUGIN_LIST&&#{{self}})?.libraryMenuItem?.(\3),`]],
 };
 
 for (const name of bundles) {

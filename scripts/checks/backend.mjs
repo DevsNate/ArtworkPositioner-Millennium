@@ -84,7 +84,10 @@ io = { open = function(path, mode)
     return { read = function() return files[path] end, close = function() end }
   end
   if fail_writes then return nil end
-  return { write = function(_, body) files[path] = body end, close = function() end }
+  return {
+    write = function(_, body) files[path] = body; return not fail_body end,
+    close = function() return not fail_close end,
+  }
 end }
 os.remove = function(path) files[path] = nil; return true end
 os.rename = function(a, b) if files[a] == nil then return nil end files[b] = files[a]; files[a] = nil; return true end
@@ -142,10 +145,13 @@ assert.equal(getFile(`${DIR}/offsets.json.tmp`), null, 'no temporary file left b
 assert.equal(getFile(`${DIR}/offsets.json.previous`), null);
 
 // Failed writes report an error and keep the previous file.
-run('fail_writes = true');
-assert.equal(call('set_hero_offsets', '{"desktop:2":5}'), '{"error":"write_offsets_failed","ok":false}');
-assert.deepEqual(JSON.parse(getFile(`${DIR}/offsets.json`)), { 'desktop:1': -600 });
-run('fail_writes = false');
+for (const failure of ['fail_writes', 'fail_body', 'fail_close']) {
+  run(failure + ' = true');
+  assert.equal(call('set_hero_offsets', '{"desktop:2":5}'), '{"error":"write_offsets_failed","ok":false}');
+  assert.deepEqual(JSON.parse(getFile(DIR + '/offsets.json')), { 'desktop:1': -600 });
+  assert.equal(getFile(DIR + '/offsets.json.tmp'), null);
+  run(failure + ' = false');
+}
 
 // Without v1.1's code, legacy_code is false.
 setFile(`${DIR}/plugin.json`, null);

@@ -161,7 +161,7 @@ export function createSettingsPage(store: Store) {
             <code>.millennium</code>, <code>backend</code> and <code>frontend</code> there; keep the <code>.json</code> files, which hold your positions.
           </Notice>
         )}
-        {saveError && <Notice tone="warn">Your last change couldn't be saved ({saveError}). It will be lost when Steam restarts.</Notice>}
+        {saveError && <Notice tone="warn">Some changes could not be saved ({saveError}). Unsaved changes will be lost when Steam restarts.</Notice>}
 
         <PanelSection title="CURRENT GAME">
           {headers.length === 0

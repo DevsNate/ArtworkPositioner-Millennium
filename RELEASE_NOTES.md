@@ -1,14 +1,7 @@
-# Artwork & Logo Positioner v1.0
+# Artwork & Logo Positioner v1.0.1
 
-A Millennium plugin for customizing game logos and hero artwork in your Steam library on Desktop and in Big Picture.
-
-## Features
-
-- Move and resize game logos with Steam's resize grid.
-- Drag hero artwork to adjust the crop.
-- Save separate positions for each game on Desktop and in Big Picture.
-- Open either editor from the game's cog menu or artwork context menu.
-- Use a mouse or navigate the editors with a controller in Big Picture.
+- Existing positions survive a failed file write or close.
+- A successful settings save no longer hides a failed hero or logo save. The warning clears when the affected file saves successfully.
 
 ## Installation
 

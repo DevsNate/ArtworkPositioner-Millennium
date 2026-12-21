@@ -143,10 +143,11 @@ export function createStore() {
   let version = 0;
   let browserMigrated = false;
   let loadFailed = false;
-  const pendingSaves = new Set<'logo' | 'hero' | 'settings'>();
+  type SaveKind = 'logo' | 'hero' | 'settings';
+  const pendingSaves = new Set<SaveKind>();
   let saveQueued = false;
   let saveChain: Promise<void> = Promise.resolve();
-  let lastSaveError: string | null = null;
+  const saveErrors = new Map<SaveKind, string>();
 
   const emit = () => {
     version++;
@@ -159,7 +160,7 @@ export function createStore() {
     });
   };
 
-  const save = (what: 'logo' | 'hero' | 'settings') => {
+  const save = (what: SaveKind) => {
     pendingSaves.add(what);
     if (saveQueued || !backend) return;
     saveQueued = true;
@@ -169,19 +170,18 @@ export function createStore() {
       pendingSaves.clear();
       const target = backend;
       if (!target) return;
-      const payloads = batch.map((kind) => {
-        if (kind === 'logo') return () => target.setLogoData(JSON.stringify({ version: 1, config, positions }));
-        if (kind === 'hero') return () => target.setHeroOffsets(JSON.stringify(offsets));
-        return () => target.setSettings(JSON.stringify({ version: 1, pagePrefs, browserMigrated }));
-      });
       saveChain = saveChain.then(async () => {
-        for (const send of payloads) {
+        for (const kind of batch) {
           try {
-            const response = parseObject(await send());
+            let result: unknown;
+            if (kind === 'logo') result = await target.setLogoData(JSON.stringify({ version: 1, config, positions }));
+            else if (kind === 'hero') result = await target.setHeroOffsets(JSON.stringify(offsets));
+            else result = await target.setSettings(JSON.stringify({ version: 1, pagePrefs, browserMigrated }));
+            const response = parseObject(result);
             if (!response?.ok) throw new Error(String(response?.error ?? 'save_failed'));
-            lastSaveError = null;
+            if (saveErrors.delete(kind)) emit();
           } catch (error) {
-            lastSaveError = String((error as Error)?.message ?? error);
+            saveErrors.set(kind, String((error as Error)?.message ?? error));
             console.error('[artwork-positioner] Could not save', error);
             emit();
           }
@@ -204,7 +204,7 @@ export function createStore() {
       await new Promise<void>((resolve) => queueMicrotask(resolve));
       await saveChain;
     },
-    lastSaveError: () => lastSaveError,
+    lastSaveError: () => [...saveErrors.values()].join(', ') || null,
 
     /**
      * Loads disk state, then migrates anything still only in browser storage
